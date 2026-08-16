@@ -2,15 +2,16 @@
 
 namespace App\Filament\Resources\Students\Schemas;
 
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select; 
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
 
 class StudentForm
 {
-    
-
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -33,6 +34,13 @@ class StudentForm
                     ->native(false)
                     ->displayFormat('d/m/Y'),
 
+                Radio::make('gender')
+                    ->label('Género')
+                    ->options([
+                        'female' => 'Femenino',
+                        'male' => 'Masculino',
+                    ]),
+
                 TextInput::make('id_document')
                     ->label('Cédula / Pasaporte')
                     ->placeholder('V-12345678 (Opcional si es menor)')
@@ -50,6 +58,12 @@ class StudentForm
                     ->tel()
                     ->nullable(),
 
+                DatePicker::make('registration_date')
+                    ->label('Fecha de Inscripción')
+                    ->default(now())
+                    ->native(false)
+                    ->displayFormat('d/m/Y'),
+
                 TextInput::make('payment_due_day')
                     ->label('Día de Cobro Mensual (1-31)')
                     ->numeric()
@@ -66,6 +80,10 @@ class StudentForm
                     ->default('active')
                     ->required(),
 
+                Toggle::make('is_adult')
+                    ->label('¿Es Mayor de Edad?')
+                    ->default(false),
+
                 Select::make('representative_id')
                     ->label('Representante Legal')
                     ->helperText('Dejar vacío si el estudiante es mayor de edad')
@@ -74,6 +92,16 @@ class StudentForm
                     ->searchable(['first_name', 'last_name', 'id_document'])
                     ->preload()
                     ->nullable(),
+
+                CheckboxList::make('docs_submitted')
+                    ->label('Recaudos Entregados (Físicos)')
+                    ->options([
+                        'photo' => 'Foto Carnet',
+                        'id_copy' => 'Copia de Cédula',
+                        'birth_certificate' => 'Partida de Nacimiento',
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
             ]);
     }
 }

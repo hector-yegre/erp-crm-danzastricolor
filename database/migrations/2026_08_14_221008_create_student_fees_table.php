@@ -6,15 +6,12 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('student_fees', function (Blueprint $table) {
-           $table->id();
+            $table->id();
             $table->foreignId('student_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('academic_level_id')->constrained();
+            $table->foreignId('academic_level_id')->nullable()->constrained()->nullOnDelete();
             
             $table->string('period'); // Ej: "2026-08"
             $table->decimal('amount', 8, 2); // Monto a cobrar en USD
@@ -25,9 +22,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('student_fees');

@@ -7,6 +7,7 @@ use App\Filament\Resources\Students\Pages\EditStudent;
 use App\Filament\Resources\Students\Pages\ListStudents;
 use App\Filament\Resources\Students\Schemas\StudentForm;
 use App\Filament\Resources\Students\Tables\StudentsTable;
+use App\Filament\Resources\Students\Pages\RegisterStudent;
 use App\Models\Student;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -45,10 +46,10 @@ class StudentResource extends Resource
 
     public static function getPages(): array
     {
-        return [
-            'index' => ListStudents::route('/'),
-            'create' => CreateStudent::route('/create'),
-            'edit' => EditStudent::route('/{record}/edit'),
-        ];
+      return [
+        'index' => ListStudents::route('/'),
+        'create' => CreateStudent::route('/create'),          // Registro estándar e independiente
+        'edit' => EditStudent::route('/{record}/edit'),
+    ];
     }
 }

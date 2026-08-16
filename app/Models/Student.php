@@ -9,21 +9,42 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Student extends Model
 {
     protected $fillable = [
+        'user_id',
+        'representative_id',
         'first_name',
         'last_name',
-        'birth_date',
         'id_document',
         'email',
         'phone',
+        'gender',
+        'birth_date',
         'payment_due_day',
         'status',
-        'representative_id',
-        'user_id',
+        'is_adult',
+        'registration_date',
+        'docs_submitted',
+    ];
+
+    protected $casts = [
+        'birth_date' => 'date',
+        'registration_date' => 'date',
+        'is_adult' => 'boolean',
+        'docs_submitted' => 'array',
     ];
 
     public function representative(): BelongsTo
     {
         return $this->belongsTo(Representative::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function fees(): HasMany
+    {
+        return $this->hasMany(StudentFee::class);
     }
 
     public function payments(): HasMany

@@ -1,0 +1,318 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Resources\Students\StudentResource;
+use App\Models\Payment;
+use App\Models\Representative;
+use App\Models\Student;
+use App\Models\StudentFee;
+use App\Models\User;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Wizard;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+class RegisterStudent extends Page implements HasSchemas
+{
+    use InteractsWithSchemas;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserPlus;
+    protected static ?string $navigationLabel = 'Nueva Inscripción';
+    protected static ?string $title = 'Inscripción de Estudiante';
+    protected static ?int $navigationSort = 2;
+
+    protected string $view = 'filament.pages.register-student';
+
+    public ?array $data = [];
+
+    public function mount(): void
+    {
+        $this->form->fill([
+            'registration_date' => now()->format('Y-m-d'),
+            'currency' => 'VES',
+            'exchange_rate' => 1.0000,
+            'payment_status' => 'approved',
+        ]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->schema([
+                Wizard::make([
+                    // PASO 1: ESTUDIANTE
+                    Wizard\Step::make('Estudiante')
+                        ->description('Información básica del alumno')
+                        ->icon('heroicon-o-user')
+                        ->schema([
+                            TextInput::make('student_first_name')
+                                ->label('Nombres del Alumno')
+                                ->required(),
+
+                            TextInput::make('student_last_name')
+                                ->label('Apellidos del Alumno')
+                                ->required(),
+
+                            DatePicker::make('birth_date')
+                                ->label('Fecha de Nacimiento')
+                                ->required()
+                                ->native(false)
+                                ->live()
+                                ->afterStateUpdated(function ($state, callable $set) {
+                                    if ($state) {
+                                        $age = \Carbon\Carbon::parse($state)->age;
+                                        $set('is_adult', $age >= 18);
+                                    }
+                                }),
+
+                            Toggle::make('is_adult')
+                                ->label('¿Es Mayor de Edad?')
+                                ->disabled()
+                                ->dehydrated(),
+
+                            Radio::make('gender')
+                                ->label('Género')
+                                ->options([
+                                    'female' => 'Femenino',
+                                    'male' => 'Masculino',
+                                ])
+                                ->required(),
+
+                            TextInput::make('student_id_document')
+                                ->label('Cédula del Alumno (Opcional)')
+                                ->nullable(),
+
+                            TextInput::make('student_email')
+                                ->label('Correo del Alumno (Opcional si es menor)')
+                                ->email()
+                                ->nullable(),
+
+                            TextInput::make('student_phone')
+                                ->label('Teléfono del Alumno')
+                                ->tel()
+                                ->nullable(),
+
+                            DatePicker::make('registration_date')
+                                ->label('Fecha de Inscripción')
+                                ->default(now())
+                                ->required(),
+
+                            CheckboxList::make('student_docs')
+                                ->label('Recaudos Entregados (Alumno)')
+                                ->options([
+                                    'photo' => 'Foto Carnet',
+                                    'id_copy' => 'Copia de Cédula',
+                                    'birth_certificate' => 'Partida de Nacimiento',
+                                ])
+                                ->columns(3),
+                        ])->columns(2),
+
+                    // PASO 2: REPRESENTANTE
+                    Wizard\Step::make('Representante')
+                        ->description('Datos del tutor o responsable')
+                        ->icon('heroicon-o-users')
+                        ->schema([
+                            Select::make('existing_representative_id')
+                                ->label('Seleccionar Representante Existente (Opcional)')
+                                ->options(Representative::query()->get()->mapWithKeys(fn ($rep) => [
+                                    $rep->id => "{$rep->first_name} {$rep->last_name} (C.I: {$rep->id_document})"
+                                ]))
+                                ->searchable()
+                                ->preload()
+                                ->live(),
+
+                            TextInput::make('rep_first_name')
+                                ->label('Nombres del Representante')
+                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id')),
+
+                            TextInput::make('rep_last_name')
+                                ->label('Apellidos del Representante')
+                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id')),
+
+                            TextInput::make('rep_id_document')
+                                ->label('Cédula del Representante')
+                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id')),
+
+                            TextInput::make('rep_email')
+                                ->label('Correo Electrónico')
+                                ->email()
+                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id')),
+
+                            TextInput::make('rep_phone')
+                                ->label('Teléfono de Contacto')
+                                ->tel()
+                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id')),
+
+                            TextInput::make('rep_address')
+                                ->label('Dirección de Habitación')
+                                ->nullable(),
+
+                            CheckboxList::make('rep_docs')
+                                ->label('Recaudos Entregados (Representante)')
+                                ->options([
+                                    'id_copy' => 'Copia de Cédula',
+                                    'photo' => 'Foto Carnet',
+                                ])
+                                ->columns(2),
+                        ])->columns(2)
+                        ->visible(fn ($get) => ! $get('is_adult')),
+
+                    // PASO 3: PAGO DE INSCRIPCIÓN
+                    Wizard\Step::make('Inscripción & Pago')
+                        ->description('Registro del primer pago')
+                        ->icon('heroicon-o-banknotes')
+                        ->schema([
+                            Select::make('payment_method')
+                                ->label('Método de Pago')
+                                ->options([
+                                    'pago_movil' => 'Pago Móvil',
+                                    'transferencia_bs' => 'Transferencia Bs.',
+                                    'efectivo_bs' => 'Efectivo Bs.',
+                                    'efectivo_usd' => 'Efectivo USD',
+                                    'zelle' => 'Zelle',
+                                    'binance' => 'Binance',
+                                    'punto_de_venta' => 'Punto de Venta',
+                                ])
+                                ->required(),
+
+                            Select::make('currency')
+                                ->label('Moneda')
+                                ->options(['VES' => 'VES', 'USD' => 'USD'])
+                                ->default('VES')
+                                ->required(),
+
+                            TextInput::make('amount')
+                                ->label('Monto Pagado')
+                                ->numeric()
+                                ->required(),
+
+                            TextInput::make('exchange_rate')
+                                ->label('Tasa BCV')
+                                ->numeric()
+                                ->default(1.0000)
+                                ->required(),
+
+                            TextInput::make('amount_in_usd')
+                                ->label('Monto Equiparable ($)')
+                                ->numeric()
+                                ->prefix('$')
+                                ->required(),
+
+                            TextInput::make('reference_number')
+                                ->label('Nro. de Referencia')
+                                ->nullable(),
+
+                            FileUpload::make('receipt_path')
+                                ->label('Comprobante (Capture / Foto)')
+                                ->image()
+                                ->directory('registration-receipts')
+                                ->columnSpanFull(),
+                        ])->columns(2),
+                ])
+                ->submitAction(
+                    Action::make('register')
+                        ->label('Finalizar Registro')
+                        ->color('success')
+                        ->submit('register')
+                )
+            ])
+            ->statePath('data');
+    }
+
+    public function register(): void
+    {
+        $data = $this->form->getState();
+
+        $rawEmail = $data['is_adult'] ? ($data['student_email'] ?? null) : ($data['rep_email'] ?? null);
+        $email = $rawEmail ?: 'temp_' . time() . '_' . Str::random(5) . '@danzastricolor.com';
+
+        $name = $data['is_adult'] 
+            ? "{$data['student_first_name']} {$data['student_last_name']}" 
+            : "{$data['rep_first_name']} {$data['rep_last_name']}";
+
+        $user = User::create([
+            'name' => $name,
+            'email' => $email,
+            'password' => Hash::make(Str::random(12)),
+        ]);
+
+        $repId = $data['existing_representative_id'] ?? null;
+        if (! $data['is_adult'] && ! $repId) {
+            $rep = Representative::create([
+                'user_id' => $user->id,
+                'first_name' => $data['rep_first_name'],
+                'last_name' => $data['rep_last_name'],
+                'id_document' => $data['rep_id_document'],
+                'phone' => $data['rep_phone'],
+                'email' => $data['rep_email'],
+                'address' => $data['rep_address'] ?? null,
+                'docs_submitted' => $data['rep_docs'] ?? [],
+            ]);
+            $repId = $rep->id;
+        }
+
+        $registrationDate = \Carbon\Carbon::parse($data['registration_date']);
+        $student = Student::create([
+            'user_id' => $data['is_adult'] ? $user->id : null,
+            'representative_id' => $repId,
+            'first_name' => $data['student_first_name'],
+            'last_name' => $data['student_last_name'],
+            'birth_date' => $data['birth_date'],
+            'gender' => $data['gender'],
+            'id_document' => $data['student_id_document'] ?? null,
+            'email' => $data['student_email'] ?? null,
+            'phone' => $data['student_phone'] ?? null,
+            'is_adult' => $data['is_adult'],
+            'payment_due_day' => $registrationDate->day,
+            'registration_date' => $registrationDate,
+            'docs_submitted' => $data['student_docs'] ?? [],
+            'status' => 'active',
+        ]);
+
+        Payment::create([
+            'student_id' => $student->id,
+            'payment_method' => $data['payment_method'],
+            'currency' => $data['currency'],
+            'amount' => $data['amount'],
+            'exchange_rate' => $data['exchange_rate'],
+            'amount_in_usd' => $data['amount_in_usd'],
+            'reference_number' => $data['reference_number'] ?? null,
+            'receipt_path' => $data['receipt_path'] ?? null,
+            'status' => 'approved',
+        ]);
+
+        for ($i = 0; $i < 12; $i++) {
+            $dueDate = $registrationDate->copy()->addMonths($i);
+            StudentFee::create([
+                'student_id' => $student->id,
+                'period' => $dueDate->format('Y-m'),
+                'amount' => $data['amount_in_usd'],
+                'due_date' => $dueDate,
+                'status' => $i === 0 ? 'paid' : 'pending',
+            ]);
+        }
+
+        Notification::make()
+            ->title('Inscripción Exitosa')
+            ->body('El estudiante, pago y expediente de cuotas han sido guardados.')
+            ->success()
+            ->send();
+
+        $this->redirect(StudentResource::getUrl('index'));
+    }
+}
