@@ -17,6 +17,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Actions\Action as NotificationAction;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Wizard;
@@ -27,8 +28,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
-use Filament\Notifications\Actions\Action;
-use Filament\Notifications\Notification;
 
 class RegisterStudent extends Page implements HasSchemas
 {
