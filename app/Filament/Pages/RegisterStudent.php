@@ -266,37 +266,66 @@ class RegisterStudent extends Page implements HasSchemas
             ->statePath('data');
     }
 
-    public function register(): void
+  public function register(): void
     {
         $data = $this->form->getState();
 
-        $rawEmail = $data['is_adult'] ? ($data['student_email'] ?? null) : ($data['rep_email'] ?? null);
-        $email = $rawEmail ?: 'temp_' . time() . '_' . Str::random(5) . '@danzastricolor.com';
-
-        $name = $data['is_adult'] 
+        //validamos resposable 
+        $isAdult = $data['is_adult'] ?? false;
+        $repId   = $data['existing_representative_id'] ?? null;
+        
+        $name = $isAdult 
             ? "{$data['student_first_name']} {$data['student_last_name']}" 
             : "{$data['rep_first_name']} {$data['rep_last_name']}";
 
-        $user = User::create([
-            'name' => $name,
-            'email' => $email,
-            'password' => Hash::make(Str::random(12)),
-        ]);
+        $rawEmail = $isAdult 
+            ? ( $data['student_email'] ?? null ) 
+            : ( $data['rep_email'] ?? null);
+
+        $email = $rawEmail ?: 'temp_' . time() . '_' . Str::random(5) . '@danzastricolor.com';
+
+        $email = $isAdult 
+        ? $data['student_email'] 
+        : ($data['rep_email'] ?? null);
 
         $repId = $data['existing_representative_id'] ?? null;
-        if (! $data['is_adult'] && ! $repId) {
-            $rep = Representative::create([
-                'user_id' => $user->id,
-                'first_name' => $data['rep_first_name'],
-                'last_name' => $data['rep_last_name'],
-                'id_document' => $data['rep_id_document'],
-                'phone' => $data['rep_phone'],
-                'email' => $data['rep_email'],
-                'address' => $data['rep_address'] ?? null,
-                'docs_submitted' => $data['rep_docs'] ?? [],
-            ]);
+
+        //gestionar usuario y repreentante
+
+        if( !$isAdult && $repId) {
+
+            $representante = Representantive::findOrFail($repId);
+            $user = $representante->user;
+    
+        } else {
+
+            $user = User::FirstOrCreate(
+                ['email'=> $email],
+                [
+                    'name'=>trim($name),
+                    'email'=>trim($email),
+                    'password'=>Hash::make('TempPass123!'),
+                ]
+            );
+        }
+
+     
+        if ( !$isAdult ) {
+            $responsable = Representative::firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'first_name' => $data['rep_first_name'],
+                    'last_name' => $data['rep_last_name'],
+                    'email' => $email,
+                    'phone' => $data['rep_phone'] ?? null,
+                    'address' => $data['rep_address'] ?? null,
+                    'docs_submitted' => $data['rep_docs'] ?? [],
+                ]
+            );
             $repId = $rep->id;
         }
+
+        //registrar el estudiante
 
         $registrationDate = \Carbon\Carbon::parse($data['registration_date']);
         $student = Student::create([
@@ -316,7 +345,7 @@ class RegisterStudent extends Page implements HasSchemas
             'status' => 'active',
         ]);
 
-        Payment::create([
+        $payment = Payment::create([
             'student_id' => $student->id,
             'payment_method' => $data['payment_method'],
             'currency' => $data['currency'],
@@ -339,11 +368,14 @@ class RegisterStudent extends Page implements HasSchemas
             ]);
         }
 
-        //notificacion para el usuario administrador que inscribio un estudiante
+        //envio de notificaicon por correo
+        $user->notify(new \App\Notifications\StudentRegisteredNotification($student, $payment));
+
+        //notificacion para el usuario administrador que inscribio un estudiante filament
         Notification::make()
             ->title('Inscripción Exitosa')
             ->body("{$student->first_name} {$student->last_name} fue registrado. Correo de bienvenida y comprobantes enviados.")
-            ->icon('heroicon-o-user-check')
+            ->icon('heroicon-o-check-circle')
             ->color('success')
             ->actions([
                 Action::make('ver')
@@ -355,7 +387,7 @@ class RegisterStudent extends Page implements HasSchemas
             ->send();
 
             Notification::make()
-            ->title('¡Bienvenido a la Academia!')
+            ->title('¡Bienvenido a Danzas tricolor!')
             ->body('Recuerda completar la firma del Manifiesto de Normativa Interna.')
             ->warning()
             ->icon('heroicon-o-document-text')

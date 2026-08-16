@@ -1,9 +1,8 @@
 <?php
 
 namespace App\Notifications;
-use App/Models\Payment;
-use App/models\Student;
-
+use App\Models\Payment;
+use App\Models\Student;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 use Illuminate\Bus\Queueable;
@@ -11,6 +10,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
+use Illuminate\Support\HtmlString;  
 use Illuminate\Support\Facades\URL;
 
 class StudentRegisteredNotification extends Notification
@@ -47,16 +47,16 @@ class StudentRegisteredNotification extends Notification
         $setPassUrl = URL::temporarySignedRoute(
             'password.set',
             now()->addDays(7),
-            ['user' => notifiable->id]
+            ['user' => $notifiable->id]
         );
 
         //generar de pdf en memoria
-        $receiptpdf = Pdf::loadView('pdf.receipt', [
+        $receiptPdf = Pdf::loadView('pdf.recibo', [
             'student' => $this->student,
             'payment' => $this->payment,
             ])->output();
 
-        $certificatePdf = Pdf::loadView('pdf.enrollment-certificate', [
+        $certificatePdf = Pdf::loadView('pdf.inscripcion', [
             'student' => $this->student,
         ])->output();
 
@@ -71,11 +71,10 @@ class StudentRegisteredNotification extends Notification
             ->line("Se ha registrado exitosamente la inscripción del alumno {$this->student->first_name} {$this->student->last_name}.")
             ->line('Adjunto a este correo encontrarás el Recibo de Pago y la Constancia de Inscripción en formato PDF.')
             ->line('Por favor, haz clic en el siguiente botón para establecer tu contraseña de acceso al sistema y firmar digitalmente el Manifiesto de Normativa Interna:')
-            ->action('Establecer Contraseña y Aceptar Manifiesto', $setPassUrl)
+            ->action('Establecer Contraseña y Aceptar Manifiesto', new HtmlString($setPassUrl))
             ->attachData($receiptPdf, 'Recibo_Inscripcion.pdf', ['mime' => 'application/pdf'])
             ->attachData($certificatePdf, 'Constancia_Inscripcion.pdf', ['mime' => 'application/pdf']);
     }
-
     /**
      * Get the array representation of the notification.
      *
