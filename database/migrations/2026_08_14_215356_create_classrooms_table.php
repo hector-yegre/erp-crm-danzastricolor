@@ -13,6 +13,9 @@ return new class extends Migration
     {
         Schema::create('classrooms', function (Blueprint $table) {
             $table->id();
+            $table->string('name');
+            $table->integer('capacity')->default(20);
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }
