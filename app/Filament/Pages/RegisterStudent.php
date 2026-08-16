@@ -27,6 +27,9 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+use Filament\Notifications\Actions\Action;
+use Filament\Notifications\Notification;
+
 class RegisterStudent extends Page implements HasSchemas
 {
     use InteractsWithSchemas;
@@ -57,7 +60,7 @@ class RegisterStudent extends Page implements HasSchemas
                 Wizard::make([
                     // PASO 1: ESTUDIANTE
                     Wizard\Step::make('Estudiante')
-                        ->description('Información básica del alumno')
+                        ->description('Información básica del estudiante')
                         ->icon('heroicon-o-user')
                         ->schema([
                             TextInput::make('student_first_name')
@@ -76,13 +79,28 @@ class RegisterStudent extends Page implements HasSchemas
                                 ->afterStateUpdated(function ($state, callable $set) {
                                     if ($state) {
                                         $age = \Carbon\Carbon::parse($state)->age;
-                                        $set('is_adult', $age >= 18);
+                                        $isAdult = $age >= 18;
+
+                                        $set('is_adult', $isAdult);
+
+                                        if ($isAdult) {
+                                            $set('has_id_document', true);
+                                        }
+
                                     }
                                 }),
 
                             Toggle::make('is_adult')
                                 ->label('¿Es Mayor de Edad?')
                                 ->disabled()
+                                ->dehydrated(),
+                                
+                            Toggle::make('has_id_document')
+                                ->label('¿Tiene Cédula de Identidad?')
+                                ->live()
+                                ->default(false)
+                                ->dehydrated(false)
+                                ->visible(fn ($get) => ! $get('is_adult'))
                                 ->dehydrated(),
 
                             Radio::make('gender')
@@ -94,18 +112,32 @@ class RegisterStudent extends Page implements HasSchemas
                                 ->required(),
 
                             TextInput::make('student_id_document')
-                                ->label('Cédula del Alumno (Opcional)')
+                                ->label('Cédula del Alumno')
+                                ->required(fn ($get) => $get('is_adult') || $get('has_id_document'))
+                                ->visible(fn ($get)=> $get('is_adult') || $get('has_id_document'))
+                                ->live(onBlur: true)
+                                ->unique(table: Student::class, column: 'id_document')
+                                ->validationMessages([
+                                    'unique' => 'Esta cédula ya se encuentra registrada.',
+                                    'required' => 'La cédula es requerida.',
+                                ])
                                 ->nullable(),
 
                             TextInput::make('student_email')
-                                ->label('Correo del Alumno (Opcional si es menor)')
-                                ->email()
-                                ->nullable(),
+                            ->label('Correo del Alumno')
+                            ->email()
+                            ->required(fn ($get) => $get('is_adult'))
+                            ->unique(table: Student::class, column: 'email')
+                            ->validationMessages([
+                                'unique' => 'Este correo ya se encuentra registrado.',
+                                'required' => 'El correo del alumno es requerido para mayores de edad.',
+                            ]),
 
                             TextInput::make('student_phone')
-                                ->label('Teléfono del Alumno')
-                                ->tel()
-                                ->nullable(),
+                            ->label('Teléfono del Alumno')
+                            ->tel()
+                            ->required(fn ($get) => $get('is_adult'))
+                            ->nullable(),
 
                             DatePicker::make('registration_date')
                                 ->label('Fecha de Inscripción')
@@ -119,6 +151,7 @@ class RegisterStudent extends Page implements HasSchemas
                                     'id_copy' => 'Copia de Cédula',
                                     'birth_certificate' => 'Partida de Nacimiento',
                                 ])
+                                ->required()
                                 ->columns(3),
                         ])->columns(2),
 
@@ -307,11 +340,28 @@ class RegisterStudent extends Page implements HasSchemas
             ]);
         }
 
+        //notificacion para el usuario administrador que inscribio un estudiante
         Notification::make()
             ->title('Inscripción Exitosa')
-            ->body('El estudiante, pago y expediente de cuotas han sido guardados.')
-            ->success()
+            ->body("{$student->first_name} {$student->last_name} fue registrado. Correo de bienvenida y comprobantes enviados.")
+            ->icon('heroicon-o-user-check')
+            ->color('success')
+            ->actions([
+                Action::make('ver')
+                    ->label('Ver Estudiante')
+                    ->button()
+                    ->url(StudentResource::getUrl('index')),
+            ])
+            ->sendToDatabase(auth()->user())
             ->send();
+
+            Notification::make()
+            ->title('¡Bienvenido a la Academia!')
+            ->body('Recuerda completar la firma del Manifiesto de Normativa Interna.')
+            ->warning()
+            ->icon('heroicon-o-document-text')
+            ->sendToDatabase($user);
+          
 
         $this->redirect(StudentResource::getUrl('index'));
     }
