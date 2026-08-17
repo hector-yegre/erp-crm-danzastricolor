@@ -7,6 +7,9 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Table;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\BadgeColumn; // O TextColumn con ->badge()
+use Filament\Resources\Resource;
 
 class CourseClassesTable
 {
@@ -15,6 +18,42 @@ class CourseClassesTable
         return $table
             ->columns([
                 //
+                TextColumn::make('name')
+                    ->label('Nombre')
+                    ->searchable()
+                    ->weight('bold'),
+
+                BadgeColumn::make('type')
+                    ->label('Tipo')
+                    ->colors([
+                        'primary' => 'recurrent',
+                        'warning' => 'temporary',
+                    ])
+                    ->formatStateUsing(fn ($state) => $state === 'recurrent' ? 'Recurrente' : 'Temporal'),
+
+                TextColumn::make('location')
+                    ->label('Ubicación'),
+
+                // Aquí formateamos el JSON del horario para que se vea legible
+               /*  TextColumn::make('schedule')
+                    ->label('Horarios')
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) return 'N/A';
+                        
+                        // Recorremos el array guardado en el JSON
+                        $output = '';
+                        foreach ($state as $item) {
+                            $output .= "{$item['day']}: {$item['start_time']} - {$item['end_time']}<br>";
+                        }
+                        return $output;
+                    })
+                    ->html(), // Habilitamos HTML para los <br>
+ */
+                TextColumn::make('start_date')
+                    ->label('Inicio')
+                    ->date('d/m/Y')
+                    ->sortable(),
+
             ])
             ->filters([
                 //

@@ -10,7 +10,6 @@ class AcademicLevel extends Model
     protected $fillable = [
         'name',
         'description',
-        'capacity'
     ];
 
   

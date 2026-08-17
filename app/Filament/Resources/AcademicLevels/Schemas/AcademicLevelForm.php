@@ -21,13 +21,7 @@ class AcademicLevelForm
                     ->label('Nombre del Nivel Académico')
                     ->required()
                     ->maxLength(255),
-
-                TextInput::make('capacity')
-                    ->label('Capacidad (Estudiantes)')
-                    ->numeric()
-                    ->minValue(1)
-                    ->required(),
-
+                    
                 Toggle::make('is_active')
                     ->label('Activa / Disponible')
                     ->default(true),
