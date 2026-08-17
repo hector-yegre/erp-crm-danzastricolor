@@ -23,6 +23,9 @@ class AcademicLevelResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';
+    protected static ?string $navigationLabel = 'Nivel Academico';
+    protected static ?string $pluralModelLabel = 'Niveles Academicos';
+    protected static ?string $modelLabel = 'Nivel Academico';
 
     public static function form(Schema $schema): Schema
     {
