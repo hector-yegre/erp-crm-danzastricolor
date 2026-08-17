@@ -11,10 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        //representa los niveles academicos 
         Schema::create('academic_levels', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->integer('capacity')->default(20);
+            $table->integer('capacity');
             $table->text('description')->nullable();
             $table->timestamps();
         });
