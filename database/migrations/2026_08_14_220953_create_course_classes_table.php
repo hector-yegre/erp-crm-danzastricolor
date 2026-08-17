@@ -18,6 +18,8 @@ return new class extends Migration
             $table->enum('type', ['recurrent', 'temporary'])->default('recurrent');
             $table->date('start_date')->nullable(); // Útil para clases temporales o rango de vigencia
             $table->date('end_date')->nullable();
+            $table->integer('capacity');
+
             
             // Aquí guardamos tanto los días como sus horas si varían, o simplemente un array de días
             $table->json('schedule')->nullable(); 
@@ -33,7 +35,7 @@ return new class extends Migration
             
             // Llaves foráneas con integridad y protección contra borrados accidentales
             $table->foreignId('course_class_id')->constrained('course_classes')->onDelete('restrict');
-            $table->foreignId('students_id')->constrained('students')->onDelete('restrict');
+            $table->foreignId('student_id')->constrained('students')->onDelete('restrict');
             $table->foreignId('academic_level')->constrained('academic_levels')->onDelete('restrict');
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
 
@@ -41,6 +43,7 @@ return new class extends Migration
 
             // Atributos de control temporal e historial
             $table->enum('status', ['active', 'transferred', 'finished', 'dropped'])->default('active');
+            $table->boolean('is_active')->default(true);
             $table->date('enrolled_at'); // Cuándo entró a esta clase
             $table->date('finished_at')->nullable(); // Cuándo salió o cambió de clase (null si sigue activo)
             

@@ -15,7 +15,6 @@ return new class extends Migration
         Schema::create('academic_levels', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->integer('capacity');
             $table->text('description')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
@@ -23,8 +22,8 @@ return new class extends Migration
         // relaciona el nivel academico con el estudiante sirve para metricas de historiales que nivel y su desarrollo porfecional
         Schema::create('academic_student', function (Blueprint $table) {
             $table->id();
-            
             // Relaciones
+            $table->foreignId('student_id')->constrained('students')->onDelete('restrict');
             $table->foreignId('academic_level_id')->constrained('academic_levels')->onDelete('restrict');
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
             
