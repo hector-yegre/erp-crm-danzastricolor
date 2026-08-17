@@ -33,8 +33,12 @@ return new class extends Migration
             
             // Llaves foráneas con integridad y protección contra borrados accidentales
             $table->foreignId('course_class_id')->constrained('course_classes')->onDelete('restrict');
+            $table->foreignId('students_id')->constrained('students')->onDelete('restrict');
+            $table->foreignId('academic_level')->constrained('academic_levels')->onDelete('restrict');
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
-            
+
+            $table->foreignId('payment_id')->nullable()->constrained('payments')->onDelete('restrict');
+
             // Atributos de control temporal e historial
             $table->enum('status', ['active', 'transferred', 'finished', 'dropped'])->default('active');
             $table->date('enrolled_at'); // Cuándo entró a esta clase
@@ -44,20 +48,7 @@ return new class extends Migration
         });
 
 
-        Schema::create('course_student', function (Blueprint $table) {
-            $table->id();
-            
-            // Relaciones
-            $table->foreignId('course_id')->constrained('courses')->onDelete('restrict');
-            $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
-            
-            // Control temporal e historial
-            $table->enum('status', ['active', 'promoted', 'completed', 'dropped'])->default('active');
-            $table->date('started_at'); // Cuándo entró a este nivel
-            $table->date('finished_at')->nullable(); // Cuándo ascendió o terminó
-            
-            $table->timestamps();
-        });
+      
     }
 
     /**
@@ -65,7 +56,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('course_student');
         Schema::dropIfExists('course_class_students');
         Schema::dropIfExists('course_classes');
     }
