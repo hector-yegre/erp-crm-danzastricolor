@@ -17,7 +17,6 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Actions\Action as NotificationAction;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Wizard;
@@ -27,7 +26,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-
 
 class RegisterStudent extends Page implements HasSchemas
 {
@@ -49,6 +47,8 @@ class RegisterStudent extends Page implements HasSchemas
             'currency' => 'VES',
             'exchange_rate' => 1.0000,
             'payment_status' => 'approved',
+            'is_adult' => false,
+            'has_id_document' => false,
         ]);
     }
 
@@ -64,11 +64,13 @@ class RegisterStudent extends Page implements HasSchemas
                         ->schema([
                             TextInput::make('student_first_name')
                                 ->label('Nombres del Alumno')
-                                ->required(),
+                                ->required()
+                                ->maxLength(255),
 
                             TextInput::make('student_last_name')
                                 ->label('Apellidos del Alumno')
-                                ->required(),
+                                ->required()
+                                ->maxLength(255),
 
                             DatePicker::make('birth_date')
                                 ->label('Fecha de Nacimiento')
@@ -85,7 +87,6 @@ class RegisterStudent extends Page implements HasSchemas
                                         if ($isAdult) {
                                             $set('has_id_document', true);
                                         }
-
                                     }
                                 }),
 
@@ -98,7 +99,6 @@ class RegisterStudent extends Page implements HasSchemas
                                 ->label('¿Tiene Cédula de Identidad?')
                                 ->live()
                                 ->default(false)
-                                ->dehydrated(false)
                                 ->visible(fn ($get) => ! $get('is_adult'))
                                 ->dehydrated(),
 
@@ -113,35 +113,37 @@ class RegisterStudent extends Page implements HasSchemas
                             TextInput::make('student_id_document')
                                 ->label('Cédula del Alumno')
                                 ->required(fn ($get) => $get('is_adult') || $get('has_id_document'))
-                                ->visible(fn ($get)=> $get('is_adult') || $get('has_id_document'))
+                                ->visible(fn ($get) => $get('is_adult') || $get('has_id_document'))
                                 ->live(onBlur: true)
                                 ->unique(table: Student::class, column: 'id_document')
                                 ->validationMessages([
-                                    'unique' => 'Esta cédula ya se encuentra registrada.',
-                                    'required' => 'La cédula es requerida.',
+                                    'unique' => 'Esta cédula ya se encuentra registrada en el sistema.',
+                                    'required' => 'La cédula es requerida para alumnos mayores de edad o declarados con documento.',
+                                    'digits' => 'La cédula debe contener exactamente 8 dígitos.',
                                 ])
                                 ->rules([
-                                    'digits:8', // Exactamente 8 dígitos
+                                    'digits:8',
                                     'not_in:00000000',
                                 ])
                                 ->nullable(),
 
                             TextInput::make('student_email')
-                            ->label('Correo del Alumno')
-                            ->email()
-                            ->endsWith(['@gmail.com', '@yahoo.com', '@hotmail.com', '@outlook.com'])
-                            ->required(fn ($get) => $get('is_adult'))
-                            ->unique(table: Student::class, column: 'email')
-                            ->validationMessages([
-                                'unique' => 'Este correo ya se encuentra registrado.',
-                                'required' => 'El correo del alumno es requerido para mayores de edad.',
-                            ]),
+                                ->label('Correo del Alumno')
+                                ->email()
+                                ->endsWith(['@gmail.com', '@yahoo.com', '@hotmail.com', '@outlook.com'])
+                                ->required(fn ($get) => $get('is_adult'))
+                                ->unique(table: Student::class, column: 'email')
+                                ->validationMessages([
+                                    'unique' => 'Este correo electrónico ya pertenece a otro estudiante.',
+                                    'required' => 'El correo es obligatorio si el alumno es mayor de edad.',
+                                    'ends_with' => 'Por favor ingrese un dominio de correo válido (Gmail, Yahoo, Hotmail, Outlook).',
+                                ]),
 
                             TextInput::make('student_phone')
-                            ->label('Teléfono del Alumno')
-                            ->tel()
-                            ->required(fn ($get) => $get('is_adult'))
-                            ->nullable(),
+                                ->label('Teléfono del Alumno')
+                                ->tel()
+                                ->required(fn ($get) => $get('is_adult'))
+                                ->nullable(),
 
                             DatePicker::make('registration_date')
                                 ->label('Fecha de Inscripción')
@@ -155,7 +157,6 @@ class RegisterStudent extends Page implements HasSchemas
                                     'id_copy' => 'Copia de Cédula',
                                     'birth_certificate' => 'Partida de Nacimiento',
                                 ])
-                                ->required()
                                 ->columns(3),
                         ])->columns(2),
 
@@ -183,7 +184,12 @@ class RegisterStudent extends Page implements HasSchemas
 
                             TextInput::make('rep_id_document')
                                 ->label('Cédula del Representante')
-                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id')),
+                                ->required(fn ($get) => ! $get('is_adult') && ! $get('existing_representative_id'))
+                                ->unique(table: Representative::class, column: 'id_document', ignoreRecord: true)
+                                ->validationMessages([
+                                    'unique'   => 'Esta cédula ya pertenece a un representante registrado.',
+                                    'required' => 'La cédula del representante es obligatoria.',
+                                ]),
 
                             TextInput::make('rep_email')
                                 ->label('Correo Electrónico')
@@ -231,18 +237,41 @@ class RegisterStudent extends Page implements HasSchemas
                                 ->label('Moneda')
                                 ->options(['VES' => 'VES', 'USD' => 'USD'])
                                 ->default('VES')
-                                ->required(),
+                                ->required()
+                                ->live(),
 
                             TextInput::make('amount')
                                 ->label('Monto Pagado')
                                 ->numeric()
-                                ->required(),
+                                ->required()
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(function ($get, $set) {
+                                    $amount = floatval($get('amount') ?? 0);
+                                    $rate = floatval($get('exchange_rate') ?? 1);
+                                    $currency = $get('currency');
+
+                                    if ($currency === 'VES' && $rate > 0) {
+                                        $set('amount_in_usd', round($amount / $rate, 2));
+                                    } elseif ($currency === 'USD') {
+                                        $set('amount_in_usd', $amount);
+                                    }
+                                }),
 
                             TextInput::make('exchange_rate')
                                 ->label('Tasa BCV')
                                 ->numeric()
                                 ->default(1.0000)
-                                ->required(),
+                                ->required()
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(function ($get, $set) {
+                                    $amount = floatval($get('amount') ?? 0);
+                                    $rate = floatval($get('exchange_rate') ?? 1);
+                                    $currency = $get('currency');
+
+                                    if ($currency === 'VES' && $rate > 0) {
+                                        $set('amount_in_usd', round($amount / $rate, 2));
+                                    }
+                                }),
 
                             TextInput::make('amount_in_usd')
                                 ->label('Monto Equiparable ($)')
@@ -255,10 +284,18 @@ class RegisterStudent extends Page implements HasSchemas
                                 ->nullable(),
 
                             FileUpload::make('receipt_path')
-                                ->label('Comprobante (Capture / Foto)')
-                                ->image()
-                                ->directory('registration-receipts')
-                                ->columnSpanFull(),
+    ->label('Comprobante (Capture / Foto)')
+    ->image()
+    ->directory('registration-receipts')
+    ->columnSpanFull()
+    // Define explícitamente los MIME types aceptados:
+    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+    // Agrega mensajes de validación personalizados si falla:
+    ->validationMessages([
+        'mimetypes' => 'El comprobante debe ser un archivo válido (JPG, PNG, WEBP o PDF).',
+        'image' => 'El archivo debe ser una imagen válida.',
+    ]),
+                                
                         ])->columns(2),
                 ])
                 ->submitAction(
@@ -271,71 +308,62 @@ class RegisterStudent extends Page implements HasSchemas
             ->statePath('data');
     }
 
-  public function register(): void
+    public function register(): void
     {
         $data = $this->form->getState();
 
-        //validamos resposable 
         $isAdult = $data['is_adult'] ?? false;
         $repId   = $data['existing_representative_id'] ?? null;
         
+        // 1. Determinar Nombre y Correo del Usuario del Panel
         $name = $isAdult 
             ? "{$data['student_first_name']} {$data['student_last_name']}" 
-            : "{$data['rep_first_name']} {$data['rep_last_name']}";
+            : ($repId 
+                ? "Representante Existente" 
+                : "{$data['rep_first_name']} {$data['rep_last_name']}");
 
         $rawEmail = $isAdult 
-            ? ( $data['student_email'] ?? null ) 
-            : ( $data['rep_email'] ?? null);
+            ? ($data['student_email'] ?? null) 
+            : ($data['rep_email'] ?? null);
 
         $email = $rawEmail ?: 'temp_' . time() . '_' . Str::random(5) . '@danzastricolor.com';
 
-        $email = $isAdult 
-        ? $data['student_email'] 
-        : ($data['rep_email'] ?? null);
-
-        $repId = $data['existing_representative_id'] ?? null;
-
-        //gestionar usuario y repreentante
-
-        if( !$isAdult && $repId) {
-
-            $representante = Representantive::findOrFail($repId);
-            $user = $representante->user;
-    
+        // 2. Gestionar Usuario y Representante
+        if (! $isAdult && $repId) {
+            $responsable = Representative::findOrFail($repId);
+            $user = $responsable->user;
         } else {
-
-            $user = User::FirstOrCreate(
-                ['email'=> $email],
+            $user = User::firstOrCreate(
+                ['email' => $email],
                 [
-                    'name'=>trim($name),
-                    'email'=>trim($email),
-                    'password'=>Hash::make('TempPass123!'),
+                    'name' => trim($name),
+                    'email' => trim($email),
+                    'password' => Hash::make('TempPass123!'),
                 ]
             );
+
+            if (! $isAdult) {
+                $responsable = Representative::firstOrCreate(
+                    ['user_id' => $user->id],
+                    [
+                        'first_name' => $data['rep_first_name'],
+                        'last_name' => $data['rep_last_name'],
+                        'email' => $email,
+                        'id_document'    => $data['rep_id_document'],
+                        'phone' => $data['rep_phone'] ?? null,
+                        'address' => $data['rep_address'] ?? null,
+                        'docs_submitted' => $data['rep_docs'] ?? [],
+                    ]
+                );
+                $repId = $responsable->id;
+            }
         }
 
-     
-        if ( !$isAdult ) {
-            $responsable = Representative::firstOrCreate(
-                ['user_id' => $user->id],
-                [
-                    'first_name' => $data['rep_first_name'],
-                    'last_name' => $data['rep_last_name'],
-                    'email' => $email,
-                    'phone' => $data['rep_phone'] ?? null,
-                    'address' => $data['rep_address'] ?? null,
-                    'docs_submitted' => $data['rep_docs'] ?? [],
-                ]
-            );
-            $repId = $rep->id;
-        }
-
-        //registrar el estudiante
-
+        // 3. Registrar el Estudiante
         $registrationDate = \Carbon\Carbon::parse($data['registration_date']);
         $student = Student::create([
-            'user_id' => $data['is_adult'] ? $user->id : null,
-            'representative_id' => $repId,
+            'user_id' => $isAdult ? $user->id : null,
+            'representative_id' => $isAdult ? null : $repId,
             'first_name' => $data['student_first_name'],
             'last_name' => $data['student_last_name'],
             'birth_date' => $data['birth_date'],
@@ -343,13 +371,14 @@ class RegisterStudent extends Page implements HasSchemas
             'id_document' => $data['student_id_document'] ?? null,
             'email' => $data['student_email'] ?? null,
             'phone' => $data['student_phone'] ?? null,
-            'is_adult' => $data['is_adult'],
+            'is_adult' => $isAdult,
             'payment_due_day' => $registrationDate->day,
             'registration_date' => $registrationDate,
             'docs_submitted' => $data['student_docs'] ?? [],
             'status' => 'active',
         ]);
 
+        // 4. Registrar Pago Inicial
         $payment = Payment::create([
             'student_id' => $student->id,
             'payment_method' => $data['payment_method'],
@@ -362,6 +391,7 @@ class RegisterStudent extends Page implements HasSchemas
             'status' => 'approved',
         ]);
 
+        // 5. Generar Cuotas de Colegiatura
         for ($i = 0; $i < 12; $i++) {
             $dueDate = $registrationDate->copy()->addMonths($i);
             StudentFee::create([
@@ -373,13 +403,14 @@ class RegisterStudent extends Page implements HasSchemas
             ]);
         }
 
-        //envio de notificaicon por correo
-        $user->notify(new \App\Notifications\StudentRegisteredNotification($student, $payment));
+        // 6. Notificaciones
+        if (class_exists('\App\Notifications\StudentRegisteredNotification')) {
+            $user->notify(new \App\Notifications\StudentRegisteredNotification($student, $payment));
+        }
 
-        //notificacion para el usuario administrador que inscribio un estudiante filament
         Notification::make()
             ->title('Inscripción Exitosa')
-            ->body("{$student->first_name} {$student->last_name} fue registrado. Correo de bienvenida y comprobantes enviados.")
+            ->body("{$student->first_name} {$student->last_name} fue registrado correctamente.")
             ->icon('heroicon-o-check-circle')
             ->color('success')
             ->actions([
@@ -391,13 +422,12 @@ class RegisterStudent extends Page implements HasSchemas
             ->sendToDatabase(auth()->user())
             ->send();
 
-            Notification::make()
-            ->title('¡Bienvenido a Danzas tricolor!')
+        Notification::make()
+            ->title('¡Bienvenido a Danzas Tricolor!')
             ->body('Recuerda completar la firma del Manifiesto de Normativa Interna.')
             ->warning()
             ->icon('heroicon-o-document-text')
             ->sendToDatabase($user);
-          
 
         $this->redirect(StudentResource::getUrl('index'));
     }

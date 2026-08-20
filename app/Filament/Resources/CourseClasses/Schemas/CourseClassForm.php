@@ -47,7 +47,8 @@ class CourseClassForm
 
                         Toggle::make('is_active')
                             ->label('Activa / Disponible')
-                            ->default(true),
+                            ->default(true)
+                            ->required(),
 
                         TextInput::make('location')
                             ->label('Ubicación / Salón')

@@ -23,7 +23,8 @@ return new class extends Migration
             
             // Aquí guardamos tanto los días como sus horas si varían, o simplemente un array de días
             $table->json('schedule')->nullable(); 
-            
+            $table->boolean('is_active')->default(true);
+
             $table->string('location')->nullable();
             $table->text('description')->nullable();
             $table->timestamps();

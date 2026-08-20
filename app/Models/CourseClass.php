@@ -22,11 +22,15 @@ class CourseClass extends Model
         'schedule', // Si guardas el repeater como JSON
         'description',
         'capacity',
+        'is_active',
     ];
-protected $guarded = [];
+   
+    protected $guarded = [];
     protected $casts = [
         'schedule' => 'array',
+        'is_active' => 'boolean', // <-- Crucial para que convierta 1/0 a true/false correctamente
     ];
+
     public function students(): BelongsToMany
     {
         return $this->belongsToMany(Student::class, 'course_class_students', 'course_class_id', 'student_id')
@@ -41,4 +45,5 @@ protected $guarded = [];
             ])
             ->withTimestamps();
     }
+   
 }
