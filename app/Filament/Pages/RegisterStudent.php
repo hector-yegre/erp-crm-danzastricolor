@@ -339,6 +339,7 @@ class RegisterStudent extends Page implements HasSchemas
                     'name' => trim($name),
                     'email' => trim($email),
                     'password' => Hash::make('TempPass123!'),
+                    'role' => 'student'
                 ]
             );
 

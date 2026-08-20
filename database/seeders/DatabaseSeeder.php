@@ -3,23 +3,40 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
-    public function run(): void
+   public function run(): void
     {
-        // User::factory(10)->create();
+        // 1. Crear Roles de Spatie
+        $roles = ['root', 'admin', 'teacher', 'secretary', 'representative', 'student', 'staff'];
+        
+        foreach ($roles as $roleName) {
+            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+        }
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // 2. Crear Administrador Principal
+        $admin = User::firstOrCreate(
+            ['email' => 'admin@gmail.com'],
+            [
+                'name' => 'Administrador',
+                'password' => 123456, // Cambia 'password' por tu clave
+                'role' => 'admin',
+            ]
+        );
+
+         $admin = User::firstOrCreate(
+            ['email' => 'yexcelina@danzastricolor.com'],
+            [
+                'name' => 'Yexcelina',
+                'password' => 123456, // Cambia 'password' por tu clave
+                'role' => 'admin',
+            ]
+        );
+
+        // Asignar rol en Spatie explícitamente
+        $admin->syncRoles(['admin']);
     }
 }

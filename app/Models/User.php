@@ -2,20 +2,37 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+    use HasRoles;
+
+    /**
+     * Se ejecuta automáticamente en eventos del modelo
+     */
+    protected static function booted(): void
+    {
+        // Al crear un usuario, le asigna automáticamente el rol de Spatie
+        static::saved(function (User $user) {
+        if ($user->role && $user->wasChanged('role')) {
+            Role::firstOrCreate(['name' => $user->role, 'guard_name' => 'web']);
+            $user->syncRoles([$user->role]);
+        }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -29,6 +46,44 @@ class User extends Authenticatable
             'email' => 'string',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            
         ];
+    }
+
+    // --- Relaciones ---
+
+    public function representative(): HasOne
+    {
+        return $this->hasOne(Representative::class);
+    }
+
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    // --- Métodos Auxiliares ---
+
+    /**
+     * Retorna los IDs de los estudiantes accesibles según el rol del usuario
+     */
+    public function getAccessibleStudentIds(): array
+    {
+        // Si es super-admin, admin o personal administrativo, no filtra nada
+        if ($this->hasRole(['root', 'admin', 'teacher', 'secretary', 'staff'])) {
+            return [];
+        }
+
+        // Si el usuario es un representante, obtiene los IDs de sus alumnos
+        if ($this->representative) {
+            return $this->representative->students()->pluck('students.id')->toArray();
+        }
+
+        // Si el usuario es el propio estudiante
+        if ($this->student) {
+            return [$this->student->id];
+        }
+
+        return [];
     }
 }
