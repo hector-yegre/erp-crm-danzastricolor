@@ -9,6 +9,7 @@ use App\Filament\Resources\Students\Schemas\StudentForm;
 use App\Filament\Resources\Students\Tables\StudentsTable;
 use App\Filament\Resources\Students\Pages\RegisterStudent;
 use App\Models\Student;
+use App\Filament\Resources\Students\RelationManagers;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -41,6 +42,7 @@ class StudentResource extends Resource
     {
         return [
             //
+            RelationManagers\AcademicLevelsRelationManager::class,
         ];
     }
 

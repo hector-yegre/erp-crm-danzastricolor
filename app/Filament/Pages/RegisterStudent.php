@@ -120,11 +120,16 @@ class RegisterStudent extends Page implements HasSchemas
                                     'unique' => 'Esta cédula ya se encuentra registrada.',
                                     'required' => 'La cédula es requerida.',
                                 ])
+                                ->rules([
+                                    'digits:8', // Exactamente 8 dígitos
+                                    'not_in:00000000',
+                                ])
                                 ->nullable(),
 
                             TextInput::make('student_email')
                             ->label('Correo del Alumno')
                             ->email()
+                            ->endsWith(['@gmail.com', '@yahoo.com', '@hotmail.com', '@outlook.com'])
                             ->required(fn ($get) => $get('is_adult'))
                             ->unique(table: Student::class, column: 'email')
                             ->validationMessages([

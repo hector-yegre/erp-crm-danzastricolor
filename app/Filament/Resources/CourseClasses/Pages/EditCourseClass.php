@@ -10,12 +10,19 @@ use Filament\Resources\Pages\EditRecord;
 class EditCourseClass extends EditRecord
 {
     protected static string $resource = CourseClassResource::class;
-
+    public function getContentTabLabel(): ?string
+    {
+        return 'Información de la Clase';
+    }
     protected function getHeaderActions(): array
     {
         return [
-            ViewAction::make(),
+            //ViewAction::make(),
             DeleteAction::make(),
         ];
+    }
+    public function hasCombinedRelationManagerWithForm(): bool
+    {
+        return false;
     }
 }

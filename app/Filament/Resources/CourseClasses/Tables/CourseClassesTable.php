@@ -59,7 +59,8 @@ class CourseClassesTable
                 //
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                ->label('Ver / Alumnos'),
                 EditAction::make(),
             ])
             ->toolbarActions([

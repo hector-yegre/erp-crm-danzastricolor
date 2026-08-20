@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Filament\Resources\Students\Schemas;
-
+use App\Models\AcademicLevel;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
@@ -102,6 +102,15 @@ class StudentForm
                     ])
                     ->columns(3)
                     ->columnSpanFull(),
-            ]);
-    }
+                    
+                    Select::make('academic_level_id')
+                    ->label('Nivel Académico Inicial')
+                    ->options(AcademicLevel::query()->where('is_active', true)->pluck('name', 'id'))
+                    ->searchable()
+                    ->preload()
+                    ->dehydrated(false)
+                    ->required(fn (string $operation): bool => $operation === 'create')
+                    ->visible(fn (string $operation): bool => $operation === 'create'),
+                            ]);
+                    }
 }

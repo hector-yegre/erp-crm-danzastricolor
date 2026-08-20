@@ -36,7 +36,7 @@ return new class extends Migration
             // Llaves foráneas con integridad y protección contra borrados accidentales
             $table->foreignId('course_class_id')->constrained('course_classes')->onDelete('restrict');
             $table->foreignId('student_id')->constrained('students')->onDelete('restrict');
-            $table->foreignId('academic_level')->constrained('academic_levels')->onDelete('restrict');
+            $table->foreignId('academic_level')->nullable()->constrained('academic_levels')->onDelete('restrict');
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
 
             $table->foreignId('payment_id')->nullable()->constrained('payments')->onDelete('restrict');

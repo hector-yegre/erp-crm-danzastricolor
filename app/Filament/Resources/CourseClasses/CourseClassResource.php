@@ -43,6 +43,7 @@ class CourseClassResource extends Resource
     {
         return [
             //
+            RelationManagers\StudentsRelationManager::class,
         ];
     }
 
