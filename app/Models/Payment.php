@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Events\PaymentApproved;
+use App\Events\PaymentStatusChanged;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -26,20 +27,22 @@ class Payment extends Model
 
     protected static function booted(): void
     {
-        // Dispara PaymentApproved cuando cambia el estado de aprobación de forma
-        // relevante para la conciliación: creación aprobada, transición hacia
-        // 'approved', o salida de 'approved' (rechazo/reapertura revierte la cuota).
         static::saved(function (Payment $payment): void {
             if (! ($payment->wasRecentlyCreated || $payment->wasChanged('status'))) {
                 return;
             }
 
-            $isApproved = $payment->status === 'approved';
-            $leftApproved = ! $isApproved && $payment->getOriginal('status') === 'approved';
+            $to = $payment->status;
+            $from = $payment->wasRecentlyCreated ? null : $payment->getOriginal('status');
 
-            if ($isApproved || $leftApproved) {
+            // Conciliación de cuota: entrada a 'approved' o salida de 'approved'.
+            $reconcile = $to === 'approved' || ($from === 'approved' && $to !== 'approved');
+            if ($reconcile) {
                 event(new PaymentApproved($payment));
             }
+
+            // Notificación a la familia cuando hay decisión sobre su comprobante.
+            event(new PaymentStatusChanged($payment, $from, $to));
         });
     }
 
