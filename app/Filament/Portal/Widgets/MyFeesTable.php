@@ -95,16 +95,22 @@ class MyFeesTable extends TableWidget
                     abort(403);
                 }
 
+                // El campo exchange_rate solo es visible con VES; al pagar en
+                // USD Filament lo omite de $data.
+                $exchangeRate = $data['currency'] === 'VES'
+                    ? max(0.0001, (float) ($data['exchange_rate'] ?? 1))
+                    : 1;
+
                 $payment = Payment::create([
                     'student_id' => $data['student_id'],
                     'student_fee_id' => $data['student_fee_id'] ?? null,
                     'payment_method' => $data['payment_method'],
                     'amount' => $data['amount'],
                     'currency' => $data['currency'],
-                    'exchange_rate' => $data['exchange_rate'],
+                    'exchange_rate' => $exchangeRate,
                     'amount_in_usd' => $data['currency'] === 'USD'
                         ? (float) $data['amount']
-                        : round(((float) $data['amount']) / max(0.0001, (float) $data['exchange_rate']), 2),
+                        : round(((float) $data['amount']) / $exchangeRate, 2),
                     'reference_number' => $data['reference_number'] ?? null,
                     'receipt_path' => $data['receipt_path'],
                     'status' => 'pending',
