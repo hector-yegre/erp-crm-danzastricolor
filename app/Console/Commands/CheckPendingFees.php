@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\StudentFee;
+use App\Models\User;
 use App\Notifications\FeeStatusNotification;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -17,38 +18,46 @@ class CheckPendingFees extends Command
         $today = Carbon::today();
 
         // 1. Marcar cuotas como VENCIDAS ('overdue') si superaron la fecha límite
-        StudentFee::whereIn('status', ['pending', 'partially_paid'])
+        StudentFee::query()
+            ->with(['student.representative.user', 'student.user'])
+            ->whereIn('status', ['pending', 'partially_paid'])
             ->whereDate('due_date', '<', $today)
             ->chunkById(100, function ($fees) {
-                foreach ($fees as $fee) {
-                    $fee->update(['status' => 'overdue']);
-                    
-                    // Lógica corregida: Buscar representante O el usuario del estudiante
-                    $targetUser = $fee->student->representative?->user 
-                        ?? $fee->student->user;
+                // Actualización en bloque (1 query por chunk) en vez de una por fila
+                StudentFee::whereIn('id', $fees->pluck('id'))->update(['status' => 'overdue']);
 
-                    if ($targetUser) {
-                        $targetUser->notify(new FeeStatusNotification($fee, 'overdue'));
-                    }
+                foreach ($fees as $fee) {
+                    // Reflejamos el nuevo estado en el modelo para las notificaciones
+                    $fee->status = 'overdue';
+
+                    $this->notifyTarget($fee, 'overdue');
                 }
             });
 
         // 2. Recordatorio 3 días antes del vencimiento
         $reminderDate = $today->copy()->addDays(3);
-        StudentFee::where('status', 'pending')
+        StudentFee::query()
+            ->with(['student.representative.user', 'student.user'])
+            ->where('status', 'pending')
             ->whereDate('due_date', $reminderDate)
             ->chunkById(100, function ($fees) {
                 foreach ($fees as $fee) {
-                    // Lógica corregida: Buscar representante O el usuario del estudiante
-                    $targetUser = $fee->student->representative?->user 
-                        ?? $fee->student->user;
-
-                    if ($targetUser) {
-                        $targetUser->notify(new FeeStatusNotification($fee, 'reminder'));
-                    }
+                    $this->notifyTarget($fee, 'reminder');
                 }
             });
 
         $this->info('Verificación y envío de notificaciones de cuotas completado.');
+    }
+
+    /**
+     * Notifica al representante (si es menor) o al propio estudiante.
+     */
+    private function notifyTarget(StudentFee $fee, string $type): void
+    {
+        /** @var User|null $targetUser */
+        $targetUser = $fee->student->representative?->user
+            ?? $fee->student->user;
+
+        $targetUser?->notify(new FeeStatusNotification($fee, $type));
     }
 }

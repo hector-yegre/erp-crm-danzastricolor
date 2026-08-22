@@ -10,4 +10,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Ejecuta la verificación de cuotas todos los días a las 8:00 AM
-Schedule::command(CheckPendingFees::class)->dailyAt('08:00');
+// withoutOverlapping: evita ejecuciones solapadas si una corrida tarda más de lo esperado
+Schedule::command(CheckPendingFees::class)->dailyAt('08:00')->withoutOverlapping();
