@@ -24,6 +24,7 @@ use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use UnitEnum;
@@ -330,84 +331,91 @@ class RegisterStudent extends Page implements HasSchemas
 
         $email = $rawEmail ?: 'temp_' . time() . '_' . Str::random(5) . '@danzastricolor.com';
 
-        // 2. Gestionar Usuario y Representante
-        if (! $isAdult && $repId) {
-            $responsable = Representative::findOrFail($repId);
-            $user = $responsable->user;
-        } else {
-            $user = User::firstOrCreate(
-                ['email' => $email],
-                [
-                    'name' => trim($name),
-                    'email' => trim($email),
-                    'password' => Hash::make('TempPass123!'),
-                    'role' => 'student'
-                ]
-            );
+        $registrationDate = \Carbon\Carbon::parse($data['registration_date']);
 
-            if (! $isAdult) {
-                $responsable = Representative::firstOrCreate(
-                    ['user_id' => $user->id],
+        // 2. Gestionar Usuario, Representante, Estudiante, Cuotas y Pago de forma atómica
+        [$user, $student, $payment] = DB::transaction(function () use ($data, $isAdult, $repId, $name, $email, $registrationDate): array {
+            if (! $isAdult && $repId) {
+                $responsable = Representative::findOrFail($repId);
+                $user = $responsable->user;
+            } else {
+                $user = User::firstOrCreate(
+                    ['email' => $email],
                     [
-                        'first_name' => $data['rep_first_name'],
-                        'last_name' => $data['rep_last_name'],
-                        'email' => $email,
-                        'id_document'    => $data['rep_id_document'],
-                        'phone' => $data['rep_phone'] ?? null,
-                        'address' => $data['rep_address'] ?? null,
-                        'docs_submitted' => $data['rep_docs'] ?? [],
+                        'name' => trim($name),
+                        'email' => trim($email),
+                        'password' => Hash::make('TempPass123!'),
+                        'role' => 'student'
                     ]
                 );
-                $repId = $responsable->id;
+
+                if (! $isAdult) {
+                    $responsable = Representative::firstOrCreate(
+                        ['user_id' => $user->id],
+                        [
+                            'first_name' => $data['rep_first_name'],
+                            'last_name' => $data['rep_last_name'],
+                            'email' => $email,
+                            'id_document'    => $data['rep_id_document'],
+                            'phone' => $data['rep_phone'] ?? null,
+                            'address' => $data['rep_address'] ?? null,
+                            'docs_submitted' => $data['rep_docs'] ?? [],
+                        ]
+                    );
+                    $repId = $responsable->id;
+                }
             }
-        }
 
-        // 3. Registrar el Estudiante
-        $registrationDate = \Carbon\Carbon::parse($data['registration_date']);
-        $student = Student::create([
-            'user_id' => $isAdult ? $user->id : null,
-            'representative_id' => $isAdult ? null : $repId,
-            'first_name' => $data['student_first_name'],
-            'last_name' => $data['student_last_name'],
-            'birth_date' => $data['birth_date'],
-            'gender' => $data['gender'],
-            'id_document' => $data['student_id_document'] ?? null,
-            'email' => $data['student_email'] ?? null,
-            'phone' => $data['student_phone'] ?? null,
-            'is_adult' => $isAdult,
-            'payment_due_day' => $registrationDate->day,
-            'registration_date' => $registrationDate,
-            'docs_submitted' => $data['student_docs'] ?? [],
-            'status' => 'active',
-        ]);
-
-        // 4. Registrar Pago Inicial
-        $payment = Payment::create([
-            'student_id' => $student->id,
-            'payment_method' => $data['payment_method'],
-            'currency' => $data['currency'],
-            'amount' => $data['amount'],
-            'exchange_rate' => $data['exchange_rate'],
-            'amount_in_usd' => $data['amount_in_usd'],
-            'reference_number' => $data['reference_number'] ?? null,
-            'receipt_path' => $data['receipt_path'] ?? null,
-            'status' => 'approved',
-        ]);
-
-        // 5. Generar Cuotas de Colegiatura
-        for ($i = 0; $i < 12; $i++) {
-            $dueDate = $registrationDate->copy()->addMonths($i);
-            StudentFee::create([
-                'student_id' => $student->id,
-                'period' => $dueDate->format('Y-m'),
-                'amount' => $data['amount_in_usd'],
-                'due_date' => $dueDate,
-                'status' => $i === 0 ? 'paid' : 'pending',
+            // 3. Registrar el Estudiante
+            $student = Student::create([
+                'user_id' => $isAdult ? $user->id : null,
+                'representative_id' => $isAdult ? null : $repId,
+                'first_name' => $data['student_first_name'],
+                'last_name' => $data['student_last_name'],
+                'birth_date' => $data['birth_date'],
+                'gender' => $data['gender'],
+                'id_document' => $data['student_id_document'] ?? null,
+                'email' => $data['student_email'] ?? null,
+                'phone' => $data['student_phone'] ?? null,
+                'is_adult' => $isAdult,
+                'payment_due_day' => $registrationDate->day,
+                'registration_date' => $registrationDate,
+                'docs_submitted' => $data['student_docs'] ?? [],
+                'status' => 'active',
             ]);
-        }
 
-        // 6. Notificaciones
-        if (class_exists('\App\Notifications\StudentRegisteredNotification')) {
+            // 4. Generar Cuotas de Colegiatura
+            $fees = collect();
+            for ($i = 0; $i < 12; $i++) {
+                $dueDate = $registrationDate->copy()->addMonths($i);
+                $fees->push(StudentFee::create([
+                    'student_id' => $student->id,
+                    'period' => $dueDate->format('Y-m'),
+                    'amount' => $data['amount_in_usd'],
+                    'due_date' => $dueDate,
+                    'status' => $i === 0 ? 'paid' : 'pending',
+                ]));
+            }
+
+            // 5. Registrar Pago Inicial (vinculado a la primera cuota)
+            $payment = Payment::create([
+                'student_id' => $student->id,
+                'student_fee_id' => $fees->first()?->id,
+                'payment_method' => $data['payment_method'],
+                'currency' => $data['currency'],
+                'amount' => $data['amount'],
+                'exchange_rate' => $data['exchange_rate'],
+                'amount_in_usd' => $data['amount_in_usd'],
+                'reference_number' => $data['reference_number'] ?? null,
+                'receipt_path' => $data['receipt_path'] ?? null,
+                'status' => 'approved',
+            ]);
+
+            return [$user, $student, $payment];
+        });
+
+        // 6. Notificaciones (solo si la transacción confirmó los cambios)
+        if ($user && class_exists('\App\Notifications\StudentRegisteredNotification')) {
             $user->notify(new \App\Notifications\StudentRegisteredNotification($student, $payment));
         }
 
