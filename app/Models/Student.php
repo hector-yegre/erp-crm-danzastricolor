@@ -38,6 +38,11 @@ class Student extends Model
         'docs_submitted' => 'array',
     ];
 
+    public function getFullNameAttribute(): string
+    {
+        return trim("{$this->first_name} {$this->last_name}");
+    }
+
     public function representative(): BelongsTo
     {
         return $this->belongsTo(Representative::class);
