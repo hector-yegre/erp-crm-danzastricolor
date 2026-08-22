@@ -28,7 +28,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            
+            ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
+            ->brandLogoHeight('8rem')
             ->brandName('Escuela integral danzas tricolor')
             ->colors([
                 'primary' => Color::Indigo,
@@ -44,6 +45,7 @@ class AdminPanelProvider extends PanelProvider
                 AccountWidget::class,
                 FilamentInfoWidget::class,
             ])
+            
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
@@ -55,8 +57,10 @@ class AdminPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
+            
             ->authMiddleware([
                 Authenticate::class,
             ]);
+            
     }
 }

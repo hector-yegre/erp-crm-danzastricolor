@@ -15,15 +15,18 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class CourseClassResource extends Resource
 {
     protected static ?string $model = CourseClass::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
-
+    protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
     protected static ?string $recordTitleAttribute = 'name';
-
+    protected static ?string $navigationLabel = 'Formacion academica';
+    protected static ?string $pluralModelLabel = 'Formaciones academicas';
+    protected static ?string $modelLabel = 'Formacion academica';
     public static function form(Schema $schema): Schema
     {
         return CourseClassForm::configure($schema);

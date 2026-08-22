@@ -13,7 +13,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-
+use UnitEnum;
 class RepresentativeResource extends Resource
 {
     protected static ?string $model = Representative::class;
@@ -23,6 +23,7 @@ class RepresentativeResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'id_document';
+    protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
 
     public static function form(Schema $schema): Schema
     {

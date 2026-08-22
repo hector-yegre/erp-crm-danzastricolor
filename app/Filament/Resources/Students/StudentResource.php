@@ -11,13 +11,17 @@ use App\Filament\Resources\Students\Pages\RegisterStudent;
 use App\Models\Student;
 use App\Filament\Resources\Students\RelationManagers;
 use BackedEnum;
+use UnitEnum;
+
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
+
 class StudentResource extends Resource
 {
+
     protected static ?string $model = Student::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -26,6 +30,8 @@ class StudentResource extends Resource
     protected static ?string $navigationLabel = 'Estudiantes';
     protected static ?string $pluralModelLabel = 'Estudiantes';
     protected static ?string $modelLabel = 'Estudiante';
+    protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
+
     //protected static ?string $navigationIcon = 'heroicon-o-academic-cap';
 
     public static function form(Schema $schema): Schema

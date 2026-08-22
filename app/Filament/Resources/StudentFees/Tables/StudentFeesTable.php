@@ -63,20 +63,19 @@ class StudentFeesTable
                         'overdue' => 'Vencido',
                     ]),
             ])
-            ->recordActions([
-                ViewAction::make(),
+           ->actions([
+    ViewAction::make(),
 
-                // Acción para que el Administrador apruebe rápidamente un pago pendiente
-                Action::make('approvePayment')
-                    ->label('Aprobar Pago')
-                    ->icon('heroicon-m-check-circle')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->visible(fn (StudentFee $record) => auth()->user()->hasRole(['root', 'admin']) && $record->status !== 'paid')
-                    ->action(fn (StudentFee $record) => $record->update(['status' => 'paid'])),
+    Action::make('approvePayment')
+        ->label('Aprobar Pago')
+        ->icon('heroicon-m-check-circle')
+        ->color('success')
+        ->requiresConfirmation()
+        ->visible(fn (StudentFee $record) => in_array(auth()->user()->role, ['root', 'admin']) && $record->status !== 'paid')
+        ->action(fn (StudentFee $record) => $record->update(['status' => 'paid'])),
 
-                EditAction::make()
-                    ->visible(fn () => auth()->user()->hasRole(['root', 'admin', 'staff'])),
-            ]);
+    EditAction::make()
+        ->visible(fn () => in_array(auth()->user()->role, ['root', 'admin', 'staff'])),
+]);
     }
 }

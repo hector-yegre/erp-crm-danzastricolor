@@ -27,7 +27,7 @@ class SetPassword extends SimplePage implements HasForms
 
     public function mount(Request $request, int $user): void
     {
-        if (! $request->hasValidSignature()) {
+        if (!$request->hasValidSignature()) {
             abort(403, 'El enlace de configuración de contraseña no es válido o ha expirado.');
         }
 

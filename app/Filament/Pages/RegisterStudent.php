@@ -26,17 +26,19 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-
+use UnitEnum;
 class RegisterStudent extends Page implements HasSchemas
 {
     use InteractsWithSchemas;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserPlus;
-    protected static ?string $navigationLabel = 'Nueva Inscripción';
-    protected static ?string $title = 'Inscripción de Estudiante';
+    protected static ?string $navigationLabel = 'Proceso de Inscripción';
+    protected static ?string $title = 'Inscripcion';
     protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.pages.register-student';
+    protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
+
 
     public ?array $data = [];
 
@@ -130,7 +132,7 @@ class RegisterStudent extends Page implements HasSchemas
                             TextInput::make('student_email')
                                 ->label('Correo del Alumno')
                                 ->email()
-                                ->endsWith(['@gmail.com', '@yahoo.com', '@hotmail.com', '@outlook.com'])
+                                ->endsWith(['@gmail.com', '@yahoo.com', '@hotmail.com', '@outlook.com','.es'])
                                 ->required(fn ($get) => $get('is_adult'))
                                 ->unique(table: Student::class, column: 'email')
                                 ->validationMessages([

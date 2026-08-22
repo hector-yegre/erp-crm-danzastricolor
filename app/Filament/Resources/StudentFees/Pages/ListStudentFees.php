@@ -15,7 +15,8 @@ class ListStudentFees extends ListRecords
         return [
             // El botón de crear cuota solo estará visible para Administradores y Staff
             CreateAction::make()
-                ->visible(fn () => auth()->user()->hasRole(['root', 'admin', 'staff'])),
+                ->visible(fn () => in_array(auth()->user()->role, ['root', 'admin', 'staff'])),
+            
         ];
     }
 }

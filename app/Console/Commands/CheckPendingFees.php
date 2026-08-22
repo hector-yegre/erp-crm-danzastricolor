@@ -1,5 +1,6 @@
-<?php>
-namespace App\Console/Commands;
+<?php
+
+namespace App\Console\Commands;
 
 use App\Models\StudentFee;
 use App\Notifications\FeeStatusNotification;
@@ -17,15 +18,17 @@ class CheckPendingFees extends Command
 
         // 1. Marcar cuotas como VENCIDAS ('overdue') si superaron la fecha límite
         StudentFee::whereIn('status', ['pending', 'partially_paid'])
-            ->where('due_date', '<', $today)
+            ->whereDate('due_date', '<', $today)
             ->chunkById(100, function ($fees) {
                 foreach ($fees as $fee) {
                     $fee->update(['status' => 'overdue']);
                     
-                    // Notificar al representante
-                    $representativeUser = $fee->student->representative?->user;
-                    if ($representativeUser) {
-                        $representativeUser->notify(new FeeStatusNotification($fee, 'overdue'));
+                    // Lógica corregida: Buscar representante O el usuario del estudiante
+                    $targetUser = $fee->student->representative?->user 
+                        ?? $fee->student->user;
+
+                    if ($targetUser) {
+                        $targetUser->notify(new FeeStatusNotification($fee, 'overdue'));
                     }
                 }
             });
@@ -36,9 +39,12 @@ class CheckPendingFees extends Command
             ->whereDate('due_date', $reminderDate)
             ->chunkById(100, function ($fees) {
                 foreach ($fees as $fee) {
-                    $representativeUser = $fee->student->representative?->user;
-                    if ($representativeUser) {
-                        $representativeUser->notify(new FeeStatusNotification($fee, 'reminder'));
+                    // Lógica corregida: Buscar representante O el usuario del estudiante
+                    $targetUser = $fee->student->representative?->user 
+                        ?? $fee->student->user;
+
+                    if ($targetUser) {
+                        $targetUser->notify(new FeeStatusNotification($fee, 'reminder'));
                     }
                 }
             });

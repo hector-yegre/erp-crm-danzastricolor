@@ -15,7 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-
+use UnitEnum;
 class AcademicLevelResource extends Resource
 {
     protected static ?string $model = AcademicLevel::class;
@@ -26,6 +26,8 @@ class AcademicLevelResource extends Resource
     protected static ?string $navigationLabel = 'Nivel Academico';
     protected static ?string $pluralModelLabel = 'Niveles Academicos';
     protected static ?string $modelLabel = 'Nivel Academico';
+    protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
+
 
     public static function form(Schema $schema): Schema
     {
