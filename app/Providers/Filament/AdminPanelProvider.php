@@ -29,7 +29,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
-            ->brandLogoHeight('8rem')
+            ->brandLogoHeight('2.5rem')
             ->brandName('Escuela integral danzas tricolor')
             ->colors([
                 'primary' => Color::Indigo,

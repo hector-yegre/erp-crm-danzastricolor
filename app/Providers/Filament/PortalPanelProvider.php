@@ -33,7 +33,7 @@ class PortalPanelProvider extends PanelProvider
             ->path('portal')
             ->login()
             ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
-            ->brandLogoHeight('6rem')
+            ->brandLogoHeight('2rem')
             ->brandName('Danzas Tricolor · Familias')
             ->colors([
                 'primary' => Color::Amber,
