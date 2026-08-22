@@ -31,6 +31,20 @@ class SetPassword extends SimplePage implements HasForms
             abort(403, 'El enlace de configuración de contraseña no es válido o ha expirado.');
         }
 
+        $userModel = User::findOrFail($user);
+
+        // Bloqueo: Si ya aceptó los términos / configuró su contraseña, no dejamos reutilizar la URL
+        if ($userModel->manifest_accepted_at !== null) {
+            Notification::make()
+                ->title('Enlace ya utilizado')
+                ->body('Ya has establecido tu contraseña anteriormente. Por favor inicia sesión.')
+                ->warning()
+                ->send();
+
+            $this->redirect(config('filament.home_url', '/admin/login'));
+            return;
+        }
+
         $this->userId = $user;
         $this->form->fill();
     }
@@ -98,7 +112,12 @@ class SetPassword extends SimplePage implements HasForms
 
         $user->update([
             'password' => Hash::make($state['password']),
-            'terms_accepted_at' => now(),
+            'manifest_accepted_at' => now(),
+        ]);
+
+        $user->manifestoAcceptances()->create([
+            'accepted_at' => now(),
+            'ip_address' => request()->ip(),
         ]);
 
         Notification::make()
