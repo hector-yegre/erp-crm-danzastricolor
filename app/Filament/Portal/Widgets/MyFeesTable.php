@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Student;
 use App\Models\StudentFee;
 use App\Models\User;
+use App\Notifications\NewPaymentProofNotification;
 use App\Suport\Roles;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -109,30 +110,16 @@ class MyFeesTable extends TableWidget
                     'status' => 'pending',
                 ]);
 
-                // Aviso al personal en su campana del panel admin.
-                User::query()->whereIntegerInRaw('role', Roles::staffRoleValues())
-                    ->each(fn (User $staff) => $staff->notify(new class($payment) extends \Illuminate\Notifications\Notification
-                    {
-                        public function __construct(private Payment $payment) {}
-
-                        /** @return array<int, string> */
-                        public function via(object $notifiable): array
-                        {
-                            return ['database'];
-                        }
-
-                        /** @return array<string, mixed> */
-                        public function toArray(object $notifiable): array
-                        {
-                            $p = $this->payment;
-
-                            return [
-                                'title' => 'Nuevo comprobante de pago',
-                                'body' => "{$p->student?->first_name} {$p->student?->last_name} · $ {$p->amount_in_usd} USD · espera aprobación.",
-                                'url' => '/admin/payments',
-                            ];
-                        }
-                    }));
+                // Aviso al personal en su campana del panel admin. Se refleja
+                // la misma logica de isStaff(): columna users.role O roles de
+                // Spatie. (whereIntegerInRaw rompia la busqueda: convertia
+                // 'admin' a 0 y nadie era notificado.)
+                User::query()
+                    ->where(function ($query) {
+                        $query->whereIn('role', Roles::staffRoleValues())
+                            ->orWhereHas('roles', fn ($r) => $r->whereIn('name', Roles::staffRoleValues()));
+                    })
+                    ->each(fn (User $staff) => $staff->notify(new NewPaymentProofNotification($payment)));
 
                 Notification::make()
                     ->success()
