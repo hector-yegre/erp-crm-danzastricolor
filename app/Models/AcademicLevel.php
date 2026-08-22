@@ -11,12 +11,19 @@ class AcademicLevel extends Model
     protected $fillable = [
         'name',
         'description',
+        'price',
         'is_active',
+    ];
+
+    protected $casts = [
+        'price' => 'decimal:2',
+        'is_active' => 'boolean',
     ];
 
     public function students(): BelongsToMany
     {
         return $this->belongsToMany(Student::class, 'academic_student')
+            ->using(\App\Models\Pivots\AcademicStudentPivot::class)
             ->withPivot(['user_id', 'status', 'started_at', 'finished_at'])
             ->withTimestamps();
     }

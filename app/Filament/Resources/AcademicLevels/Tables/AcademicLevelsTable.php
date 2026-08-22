@@ -25,11 +25,14 @@ class AcademicLevelsTable
 
                 TextColumn::make('description')
                     ->label('Descripción')
-                    ->searchable(),
+                    ->searchable()
+                    ->limit(40),
 
-                TextColumn::make('capacity')
-                    ->label('Capacidad máxima')
-                    ->badge(),
+                TextColumn::make('price')
+                    ->label('Mensualidad')
+                    ->money('USD')
+                    ->placeholder('Sin tarifa')
+                    ->sortable(),
 
                 TextColumn::make('is_active')
                     ->label('Estado')

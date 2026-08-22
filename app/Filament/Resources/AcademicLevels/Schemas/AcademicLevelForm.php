@@ -29,6 +29,15 @@ class AcademicLevelForm
                 Textarea::make('description')
                     ->label('Descripción / Ubicación')
                     ->columnSpanFull(),
+
+                TextInput::make('price')
+                    ->label('Mensualidad ($)')
+                    ->numeric()
+                    ->prefix('$')
+                    ->minValue(0)
+                    ->nullable()
+                    ->helperText('Tarifa de referencia usada al generar las cuotas mensuales del nivel. Déjalo vacío si el nivel no tiene tarifa propia.')
+                    ->columnSpanFull(),
             ]);
     }
 }
