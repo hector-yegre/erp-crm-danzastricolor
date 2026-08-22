@@ -69,19 +69,27 @@ class PaymentStatusNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         $studentName = trim(($this->payment->student?->first_name ?? '').' '.($this->payment->student?->last_name ?? ''));
+        $approved = $this->status === 'approved';
 
-        if ($this->status === 'approved') {
-            return [
-                'title' => 'Pago aprobado',
-                'body' => "{$studentName}: tu pago de $ ".number_format((float) $this->payment->amount_in_usd, 2).' USD fue aprobado.',
-                'url' => '/portal',
-            ];
-        }
-
+        // Formato de campana de Filament (data->format = filament); sin esta
+        // clave el componente DatabaseNotifications no muestra el aviso.
         return [
-            'title' => 'Comprobante rechazado',
-            'body' => "{$studentName}: ".($this->reason ?: 'tu comprobante fue rechazado.').' Sube uno nuevo desde el portal.',
-            'url' => '/portal',
+            'format' => 'filament',
+            'status' => $approved ? 'success' : 'danger',
+            'icon' => $approved ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle',
+            'title' => $approved ? 'Pago aprobado' : 'Comprobante rechazado',
+            'body' => $approved
+                ? "{$studentName}: tu pago de $ ".number_format((float) $this->payment->amount_in_usd, 2).' USD fue aprobado.'
+                : "{$studentName}: ".($this->reason ?: 'tu comprobante fue rechazado.').' Sube uno nuevo desde el portal.',
+            'actions' => [
+                [
+                    'name' => 'ir-portal',
+                    'label' => 'Ir al portal',
+                    'url' => url('/portal'),
+                    'color' => 'primary',
+                    'shouldClose' => true,
+                ],
+            ],
         ];
     }
 }

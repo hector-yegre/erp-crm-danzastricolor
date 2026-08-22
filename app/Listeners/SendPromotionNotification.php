@@ -57,10 +57,22 @@ class SendPromotionNotification implements ShouldQueue
             /** @return array<string, mixed> */
             public function toArray(object $notifiable): array
             {
+                // Formato de campana de Filament (data->format = filament).
                 return [
+                    'format' => 'filament',
+                    'status' => 'success',
+                    'icon' => 'heroicon-m-academic-cap',
                     'title' => 'Avance de nivel',
                     'body' => "{$this->student->first_name} {$this->student->last_name} ahora está en {$this->level->name}.",
-                    'url' => '/portal',
+                    'actions' => [
+                        [
+                            'name' => 'ir-portal',
+                            'label' => 'Ir al portal',
+                            'url' => url('/portal'),
+                            'color' => 'primary',
+                            'shouldClose' => true,
+                        ],
+                    ],
                 ];
             }
 

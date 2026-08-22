@@ -8,7 +8,6 @@ use App\Models\Payment;
 use App\Models\Student;
 use App\Models\StudentFee;
 use App\Models\User;
-use App\Notifications\NewPaymentProofNotification;
 use App\Suport\Roles;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -120,12 +119,28 @@ class MyFeesTable extends TableWidget
                 // la misma logica de isStaff(): columna users.role O roles de
                 // Spatie. (whereIntegerInRaw rompia la busqueda: convertia
                 // 'admin' a 0 y nadie era notificado.)
-                User::query()
+                $staff = User::query()
                     ->where(function ($query) {
                         $query->whereIn('role', Roles::staffRoleValues())
                             ->orWhereHas('roles', fn ($r) => $r->whereIn('name', Roles::staffRoleValues()));
                     })
-                    ->each(fn (User $staff) => $staff->notify(new NewPaymentProofNotification($payment)));
+                    ->get();
+
+                $student = Student::find($data['student_id']);
+                $studentName = $student ? "{$student->first_name} {$student->last_name}" : 'Estudiante';
+
+                Notification::make()
+                    ->warning()
+                    ->icon('heroicon-m-banknotes')
+                    ->title('Nuevo comprobante de pago')
+                    ->body("{$studentName} · $ ".number_format((float) $payment->amount_in_usd, 2)." USD · espera aprobación.")
+                    ->actions([
+                        \Filament\Actions\Action::make('revisar')
+                            ->label('Revisar pagos')
+                            ->url('/admin/payments')
+                            ->button(),
+                    ])
+                    ->sendToDatabase($staff);
 
                 Notification::make()
                     ->success()
