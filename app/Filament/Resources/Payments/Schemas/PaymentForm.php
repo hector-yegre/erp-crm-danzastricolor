@@ -2,8 +2,11 @@
 
 namespace App\Filament\Resources\Payments\Schemas;
 
+use App\Enums\FeeStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Models\Payment;
+use App\Models\StudentFee;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -22,7 +25,31 @@ class PaymentForm
                     ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->first_name} {$record->last_name} (C.I: " . ($record->id_document ?? 'Sin CI') . ")")
                     ->searchable(['first_name', 'last_name', 'id_document'])
                     ->preload()
+                    ->live()
                     ->required(),
+
+                Select::make('student_fee_id')
+                    ->label('Cuota a Pagar (Opcional)')
+                    ->options(function (?Payment $record, $get): array {
+                        $studentId = $get('student_id') ?? $record?->student_id;
+
+                        if (! $studentId) {
+                            return [];
+                        }
+
+                        return StudentFee::query()
+                            ->where('student_id', $studentId)
+                            ->whereNot('status', FeeStatus::Paid->value)
+                            ->orderBy('period')
+                            ->get()
+                            ->mapWithKeys(fn (StudentFee $fee) => [
+                                $fee->id => "{$fee->period} · \${$fee->amount} · ".(FeeStatus::tryFrom($fee->status)?->getLabel() ?? $fee->status),
+                            ])
+                            ->all();
+                    })
+                    ->searchable()
+                    ->nullable()
+                    ->helperText('Vincula el pago a una cuota pendiente para que el estado se actualice automáticamente al aprobar. Déjalo vacío para pagos no vinculados.'),
 
                 Select::make('payment_method')
                     ->label('Método de Pago')
