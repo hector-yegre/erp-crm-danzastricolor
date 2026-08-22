@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Students\Tables;
 
+use App\Models\Student;
+use App\Notifications\StudentRegisteredNotification;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -10,6 +13,7 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Notifications\Notification as FilamentNotification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -101,6 +105,48 @@ class StudentsTable
                     ->label('Desactivar'),
                 RestoreAction::make()
                     ->label('Reactivar'),
+
+                // Reenvía el correo de bienvenida con un nuevo enlace firmado (7 días)
+                Action::make('resendWelcome')
+                    ->label('Reenviar Bienvenida')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reenviar correo de bienvenida')
+                    ->modalDescription('Se enviará un nuevo enlace para establecer contraseña (válido 7 días) junto a los PDF de inscripción. El enlace anterior quedará sin efecto al completar el registro.')
+                    ->visible(fn (Student $record): bool => ($record->user ?? $record->representative?->user)?->manifest_accepted_at === null)
+                    ->action(function (Student $record): void {
+                        $user = $record->user ?? $record->representative?->user;
+
+                        if (! $user) {
+                            FilamentNotification::make()
+                                ->title('No se puede reenviar')
+                                ->body('El estudiante no tiene un usuario asociado (ni propio ni de su representante).')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        $payment = $record->payments()->where('status', 'approved')->latest('id')->first();
+
+                        if (! $payment) {
+                            FilamentNotification::make()
+                                ->title('No se puede reenviar')
+                                ->body('El estudiante no tiene un pago aprobado registrado; la constancia y el recibo lo requieren.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        $user->notify(new StudentRegisteredNotification($record, $payment));
+
+                        FilamentNotification::make()
+                            ->title('Correo de bienvenida reenviado')
+                            ->body("Se envió a {$user->email} un nuevo enlace válido por 7 días.")
+                            ->success()
+                            ->send();
+                    }),
+
                 /* ForceDeleteAction::make()
                     ->label('Eliminar Definitivamente'), */
             ])
