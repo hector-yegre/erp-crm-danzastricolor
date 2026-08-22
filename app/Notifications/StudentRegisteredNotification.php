@@ -44,11 +44,17 @@ class StudentRegisteredNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
 
-        $setPassUrl = URL::temporarySignedRoute(
+        // Firma RELATIVA (path+query): valida en cualquier host/puerto/esquema.
+        // Se antepone el origen actual para que el botón del correo sea un enlace absoluto.
+        $setPassPath = URL::temporarySignedRoute(
             'password.set',
             now()->addDays(7),
-            ['user' => $notifiable->id]
+            ['user' => $notifiable->id],
+            absolute: false,
         );
+
+        $root = rtrim(request()->getSchemeAndHttpHost() ?: rtrim(config('app.url'), '/'), '/');
+        $setPassUrl = $root.$setPassPath;
 
         //generar de pdf en memoria
         $receiptPdf = Pdf::loadView('pdf.recibo', [
