@@ -17,6 +17,7 @@ use Filament\Notifications\Notification as FilamentNotification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 
 class StudentsTable
 {
@@ -28,7 +29,15 @@ class StudentsTable
                     ->label('Representante')
                     ->formatStateUsing(fn ($state, $record) => $record->representative ? $record->representative->first_name . ' ' . $record->representative->last_name : 'N/A')
                     ->badge()
-                    ->searchable(['representative.first_name', 'representative.last_name'])
+                    // Los puntos hacen que Filament genere json_extract sobre
+                    // una columna inexistente ("malformed JSON" en SQLite);
+                    // buscamos con whereHas explicito.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas(
+                        'representative',
+                        fn (Builder $rq) => $rq->where(fn (Builder $wq) => $wq
+                            ->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")),
+                    ))
                     ->sortable(['representative.first_name']),
 
                 TextColumn::make('first_name')

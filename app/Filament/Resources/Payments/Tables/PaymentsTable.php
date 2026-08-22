@@ -14,6 +14,7 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 
 class PaymentsTable
@@ -25,7 +26,15 @@ class PaymentsTable
                 TextColumn::make('student.first_name')
                     ->label('Estudiante')
                     ->formatStateUsing(fn ($state, $record) => $record->student ? "{$record->student->first_name} {$record->student->last_name}" : 'N/A')
-                    ->searchable(['student.first_name', 'student.last_name'])
+                    // Los puntos hacen que Filament genere json_extract sobre
+                    // una columna inexistente ("malformed JSON" en SQLite);
+                    // buscamos con whereHas explicito.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas(
+                        'student',
+                        fn (Builder $sq) => $sq->where(fn (Builder $wq) => $wq
+                            ->where('first_name', 'like', "%{$search}%")
+                            ->orWhere('last_name', 'like', "%{$search}%")),
+                    ))
                     ->sortable(),
 
                 TextColumn::make('payment_method')
@@ -147,10 +156,21 @@ class PaymentsTable
                     ->icon('heroicon-m-arrow-down-tray')
                     ->color('gray')
                     ->visible(fn (Payment $record): bool => $record->status === PaymentStatus::Approved->value)
-                    ->action(fn (Payment $record) => \Barryvdh\DomPDF\Facade\Pdf::loadView(
-                        'pdf.payment-receipt',
-                        ['payment' => $record->load(['student', 'studentFee'])],
-                    )->download("recibo-{$record->id}.pdf")),
+                    ->action(function (Payment $record) {
+                        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+                            'pdf.payment-receipt',
+                            ['payment' => $record->load(['student', 'studentFee'])],
+                        );
+
+                        // DomPDF::download() devuelve un Response plano con
+                        // bytes binarios que Livewire json-encodea ("Malformed
+                        // UTF-8"); streamDownload si se captura como descarga.
+                        return response()->streamDownload(
+                            fn () => print($pdf->output()),
+                            "recibo-{$record->id}.pdf",
+                            ['Content-Type' => 'application/pdf'],
+                        );
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
