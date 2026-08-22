@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Events\PaymentApproved;
+use App\Events\StudentPromoted;
+use App\Listeners\ReconcileStudentFeePayment;
+use App\Listeners\SendPromotionNotification;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
 
@@ -32,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
         if (request()->header('X-Forwarded-Proto') === 'https' || request()->secure()) {
             URL::forceScheme('https');
         }
-    
+
+        // 3. Eventos de dominio (Fase 1)
+        Event::listen(StudentPromoted::class, SendPromotionNotification::class);
+        Event::listen(PaymentApproved::class, ReconcileStudentFeePayment::class);
+
     }
 }

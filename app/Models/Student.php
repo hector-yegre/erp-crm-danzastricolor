@@ -80,6 +80,7 @@ class Student extends Model
     public function academicLevels(): BelongsToMany
     {
         return $this->belongsToMany(AcademicLevel::class, 'academic_student')
+            ->using(\App\Models\Pivots\AcademicStudentPivot::class)
             ->withPivot(['user_id', 'status', 'started_at', 'finished_at'])
             ->withTimestamps();
     }
@@ -88,6 +89,7 @@ class Student extends Model
     public function currentAcademicLevel(): BelongsToMany
     {
         return $this->belongsToMany(AcademicLevel::class, 'academic_student')
+            ->using(\App\Models\Pivots\AcademicStudentPivot::class)
             ->wherePivot('status', 'active')
             ->withPivot(['user_id', 'status', 'started_at', 'finished_at'])
             ->latest('academic_student.created_at');
