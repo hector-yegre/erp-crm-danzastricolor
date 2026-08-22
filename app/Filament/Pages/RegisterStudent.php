@@ -344,7 +344,8 @@ class RegisterStudent extends Page implements HasSchemas
                     [
                         'name' => trim($name),
                         'email' => trim($email),
-                        'password' => Hash::make('TempPass123!'),
+                        // Contraseña aleatoria: el acceso real se define vía enlace firmado
+                        'password' => Hash::make(Str::password(16)),
                         'role' => 'student'
                     ]
                 );
