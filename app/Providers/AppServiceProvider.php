@@ -2,11 +2,6 @@
 
 namespace App\Providers;
 
-use App\Events\PaymentApproved;
-use App\Events\StudentPromoted;
-use App\Listeners\ReconcileStudentFeePayment;
-use App\Listeners\SendPromotionNotification;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
 
@@ -38,9 +33,8 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // 3. Eventos de dominio (Fase 1)
-        Event::listen(StudentPromoted::class, SendPromotionNotification::class);
-        Event::listen(PaymentApproved::class, ReconcileStudentFeePayment::class);
-
+        // 3. Los listeners de dominio viven en app/Listeners y se registran por
+        // descubrimiento automático de Laravel 13 (type-hint del evento en
+        // handle()). NO registrarlos aquí con Event::listen(): se duplicarían.
     }
 }
