@@ -6,11 +6,44 @@ use Filament\Support\Contracts\HasLabel;
 
 enum Roles: string implements HasLabel
 {
+    case ROOT = 'root';
     case ADMIN = 'admin';
     case SECRETARY = 'secretary';
     case TEACHER = 'teacher';
     case REPRESENTATIVE = 'representative';
     case STUDENT = 'student';
+
+    // Rol legacy creado por el seeder original
+    case LEGACY_STAFF = 'staff';
+
+    /**
+     * Roles con acceso pleno al panel administrativo (personal de la academia).
+     *
+     * @return array<int, string>
+     */
+    public static function staffRoleValues(): array
+    {
+        return [
+            self::ROOT->value,
+            self::ADMIN->value,
+            self::SECRETARY->value,
+            self::TEACHER->value,
+            self::LEGACY_STAFF->value,
+        ];
+    }
+
+    /**
+     * Roles externos (clientes de la academia) que usan el panel restringido.
+     *
+     * @return array<int, string>
+     */
+    public static function externalRoleValues(): array
+    {
+        return [
+            self::REPRESENTATIVE->value,
+            self::STUDENT->value,
+        ];
+    }
 
     // obtenemos los valores de los roles en un array
     public static function values(): array
@@ -21,11 +54,13 @@ enum Roles: string implements HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
+            self::ROOT => 'Root',
             self::ADMIN => 'Administrador',
             self::SECRETARY => 'Secretario',
             self::TEACHER => 'Docente',
             self::REPRESENTATIVE => 'Representante',
             self::STUDENT => 'Estudiante',
+            self::LEGACY_STAFF => 'Personal',
         };
     }
 

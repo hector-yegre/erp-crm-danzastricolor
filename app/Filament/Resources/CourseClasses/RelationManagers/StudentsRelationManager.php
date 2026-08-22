@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CourseClasses\RelationManagers;
 
+use App\Enums\EnrollmentStatus;
 use App\Models\AcademicLevel;
 use App\Models\Student;
 use Filament\Forms\Components\DatePicker;
@@ -34,13 +35,8 @@ class StudentsRelationManager extends RelationManager
 
                 Select::make('status')
                     ->label('Estatus')
-                    ->options([
-                        'active' => 'Activo',
-                        'transferred' => 'Transferido',
-                        'finished' => 'Finalizado',
-                        'dropped' => 'Retirado',
-                    ])
-                    ->default('active')
+                    ->options(EnrollmentStatus::class)
+                    ->default(EnrollmentStatus::Active)
                     ->required(),
 
                 DatePicker::make('enrolled_at')
@@ -68,13 +64,7 @@ class StudentsRelationManager extends RelationManager
                 TextColumn::make('pivot.status')
                     ->label('Estatus')
                     ->badge()
-                    ->color(fn (?string $state): string => match ($state) {
-                        'active' => 'success',
-                        'transferred' => 'warning',
-                        'finished' => 'gray',
-                        'dropped' => 'danger',
-                        default => 'primary',
-                    }),
+                    ->color(fn (?string $state): string => EnrollmentStatus::tryFrom((string) $state)?->getColor() ?? 'primary'),
 
                 TextColumn::make('pivot.enrolled_at')
                     ->label('Inscripción')
@@ -109,13 +99,8 @@ class StudentsRelationManager extends RelationManager
 
                         Select::make('status')
                             ->label('Estatus')
-                            ->options([
-                                'active' => 'Activo',
-                                'transferred' => 'Transferido',
-                                'finished' => 'Finalizado',
-                                'dropped' => 'Retirado',
-                            ])
-                            ->default('active')
+                            ->options(EnrollmentStatus::class)
+                            ->default(EnrollmentStatus::Active)
                             ->required(),
 
                         DatePicker::make('enrolled_at')

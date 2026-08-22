@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Payments\Schemas;
 
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -24,15 +26,7 @@ class PaymentForm
 
                 Select::make('payment_method')
                     ->label('Método de Pago')
-                    ->options([
-                        'pago_movil' => 'Pago Móvil',
-                        'transferencia_bs' => 'Transferencia Bs.',
-                        'efectivo_bs' => 'Efectivo Bs.',
-                        'efectivo_usd' => 'Efectivo USD',
-                        'zelle' => 'Zelle',
-                        'binance' => 'Binance (USDT)',
-                        'punto_de_venta' => 'Punto de Venta',
-                    ])
+                    ->options(PaymentMethod::class)
                     ->required(),
 
                 Select::make('currency')
@@ -69,12 +63,8 @@ class PaymentForm
 
                 Select::make('status')
                     ->label('Estado del Pago')
-                    ->options([
-                        'pending' => 'Pendiente',
-                        'approved' => 'Aprobado',
-                        'rejected' => 'Rechazado',
-                    ])
-                    ->default('pending')
+                    ->options(PaymentStatus::class)
+                    ->default(PaymentStatus::Pending)
                     ->required(),
 
                 FileUpload::make('receipt_path')

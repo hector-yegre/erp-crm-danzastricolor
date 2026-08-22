@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StudentFees\Tables;
 
+use App\Enums\FeeStatus;
 use App\Models\StudentFee;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -40,28 +41,13 @@ class StudentFeesTable
                 TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'paid' => 'success',
-                        'partially_paid' => 'warning',
-                        'pending' => 'info',
-                        'overdue' => 'danger',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'paid' => 'Pagado',
-                        'partially_paid' => 'Abonado',
-                        'pending' => 'Pendiente',
-                        'overdue' => 'Vencido',
-                    }),
+                    ->color(fn (string $state): string => FeeStatus::tryFrom($state)?->getColor() ?? 'gray')
+                    ->formatStateUsing(fn (string $state): string => FeeStatus::tryFrom($state)?->getLabel() ?? $state),
             ])
             ->filters([
                 SelectFilter::make('status')
                     ->label('Estado')
-                    ->options([
-                        'pending' => 'Pendiente',
-                        'partially_paid' => 'Abonado',
-                        'paid' => 'Pagado',
-                        'overdue' => 'Vencido',
-                    ]),
+                    ->options(collect(FeeStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->getLabel()])),
             ])
            ->actions([
     ViewAction::make(),

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StudentFees\Schemas;
 
+use App\Enums\FeeStatus;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -47,14 +48,9 @@ class StudentFeeForm
 
                 Select::make('status')
                     ->label('Estado de Pago')
-                    ->options([
-                        'pending' => 'Pendiente',
-                        'partially_paid' => 'Abonado',
-                        'paid' => 'Pagado / Aprobado',
-                        'overdue' => 'Vencido',
-                    ])
+                    ->options(FeeStatus::class)
                     ->required()
-                    ->default('pending')
+                    ->default(FeeStatus::Pending)
                     ->disabled(fn () => ! auth()->user()->hasRole(['root', 'admin', 'staff'])),
             ]);
     }

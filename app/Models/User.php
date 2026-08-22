@@ -71,12 +71,37 @@ class User extends Authenticatable
     // --- Métodos Auxiliares ---
 
     /**
+     * Nombres de rol efectivos del usuario combinando Spatie y la columna users.role.
+     *
+     * @return array<int, string>
+     */
+    public function effectiveRoleNames(): array
+    {
+        return $this->roles->pluck('name')
+            ->push($this->role)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Indica si el usuario pertenece al personal con acceso pleno al panel.
+     */
+    public function isStaff(): bool
+    {
+        return collect($this->effectiveRoleNames())
+            ->intersect(\App\Suport\Roles::staffRoleValues())
+            ->isNotEmpty();
+    }
+
+    /**
      * Retorna los IDs de los estudiantes accesibles según el rol del usuario
      */
     public function getAccessibleStudentIds(): array
     {
-        // Si es super-admin, admin o personal administrativo, no filtra nada
-        if ($this->hasRole(['root', 'admin', 'teacher', 'secretary', 'staff'])) {
+        // Si es personal de la academia, no filtra nada
+        if ($this->isStaff()) {
             return [];
         }
 

@@ -1,6 +1,7 @@
 <?php
 namespace App\Filament\Resources\Students\RelationManagers;
 
+use App\Enums\LevelHistoryStatus;
 use App\Models\AcademicLevel;
 use Filament\Actions\AttachAction;
 use Filament\Actions\DetachAction;
@@ -31,13 +32,8 @@ class AcademicLevelsRelationManager extends RelationManager
         return $schema->components([
             Select::make('status')
                 ->label('Estatus')
-                ->options([
-                    'active' => 'Activo',
-                    'promoted' => 'Promovido',
-                    'completed' => 'Completado',
-                    'dropped' => 'Retirado',
-                ])
-                ->default('active')
+                ->options(LevelHistoryStatus::class)
+                ->default(LevelHistoryStatus::Active)
                 ->required(),
 
             DatePicker::make('started_at')
@@ -63,13 +59,7 @@ class AcademicLevelsRelationManager extends RelationManager
                 TextColumn::make('pivot.status')
                     ->label('Estatus')
                     ->badge()
-                    ->color(fn (?string $state): string => match ($state) {
-                        'active' => 'success',
-                        'promoted' => 'info',
-                        'completed' => 'gray',
-                        'dropped' => 'danger',
-                        default => 'primary',
-                    }),
+                    ->color(fn (?string $state): string => LevelHistoryStatus::tryFrom((string) $state)?->getColor() ?? 'primary'),
 
                 TextColumn::make('pivot.started_at')
                     ->label('Inicio')
@@ -90,13 +80,8 @@ class AcademicLevelsRelationManager extends RelationManager
 
                         Select::make('status')
                             ->label('Estatus')
-                            ->options([
-                                'active' => 'Activo',
-                                'promoted' => 'Promovido',
-                                'completed' => 'Completado',
-                                'dropped' => 'Retirado',
-                            ])
-                            ->default('active')
+                            ->options(LevelHistoryStatus::class)
+                            ->default(LevelHistoryStatus::Active)
                             ->required(),
 
                         DatePicker::make('started_at')

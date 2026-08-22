@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Payments\Tables;
 
+use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -23,16 +25,7 @@ class PaymentsTable
                 TextColumn::make('payment_method')
                     ->label('Método')
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pago_movil' => 'Pago Móvil',
-                        'transferencia_bs' => 'Transf. Bs',
-                        'efectivo_bs' => 'Efectivo Bs',
-                        'efectivo_usd' => 'Efectivo USD',
-                        'zelle' => 'Zelle',
-                        'binance' => 'Binance',
-                        'punto_de_venta' => 'Punto de Venta',
-                        default => $state,
-                    }),
+                    ->formatStateUsing(fn (string $state): string => PaymentMethod::tryFrom($state)?->getLabel() ?? $state),
 
                 TextColumn::make('amount')
                     ->label('Monto Pagado')
@@ -56,18 +49,8 @@ class PaymentsTable
                 TextColumn::make('status')
                     ->label('Estado')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'approved' => 'success',
-                        'pending' => 'warning',
-                        'rejected' => 'danger',
-                        default => 'gray',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'approved' => 'Aprobado',
-                        'pending' => 'Pendiente',
-                        'rejected' => 'Rechazado',
-                        default => $state,
-                    }),
+                    ->color(fn (string $state): string => PaymentStatus::tryFrom($state)?->getColor() ?? 'gray')
+                    ->formatStateUsing(fn (string $state): string => PaymentStatus::tryFrom($state)?->getLabel() ?? $state),
 
                 TextColumn::make('created_at')
                     ->label('Fecha')

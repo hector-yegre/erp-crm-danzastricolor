@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\Students\StudentResource;
+use App\Enums\PaymentMethod;
 use App\Models\Payment;
 use App\Models\Representative;
 use App\Models\Student;
@@ -225,15 +226,7 @@ class RegisterStudent extends Page implements HasSchemas
                         ->schema([
                             Select::make('payment_method')
                                 ->label('Método de Pago')
-                                ->options([
-                                    'pago_movil' => 'Pago Móvil',
-                                    'transferencia_bs' => 'Transferencia Bs.',
-                                    'efectivo_bs' => 'Efectivo Bs.',
-                                    'efectivo_usd' => 'Efectivo USD',
-                                    'zelle' => 'Zelle',
-                                    'binance' => 'Binance',
-                                    'punto_de_venta' => 'Punto de Venta',
-                                ])
+                                ->options(PaymentMethod::class)
                                 ->required(),
 
                             Select::make('currency')
