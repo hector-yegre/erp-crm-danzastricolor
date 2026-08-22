@@ -50,7 +50,18 @@ class SendPromotionNotification implements ShouldQueue
             /** @return array<int, string> */
             public function via(object $notifiable): array
             {
-                return ['mail'];
+                // Correo + campana del portal (databaseNotifications).
+                return ['mail', 'database'];
+            }
+
+            /** @return array<string, mixed> */
+            public function toArray(object $notifiable): array
+            {
+                return [
+                    'title' => 'Avance de nivel',
+                    'body' => "{$this->student->first_name} {$this->student->last_name} ahora está en {$this->level->name}.",
+                    'url' => '/portal',
+                ];
             }
 
             public function toMail(object $notifiable): MailMessage
