@@ -95,9 +95,14 @@ class PaymentForm
                     ->required(),
 
                 FileUpload::make('receipt_path')
-                    ->label('Comprobante (Capture / Foto)')
-                    ->image()
+                    ->label('Comprobante (Capture / Foto / PDF)')
+                    ->disk('public')
                     ->directory('payment-receipts')
+                    ->maxSize(4096)
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+                    ->validationMessages([
+                        'mimetypes' => 'El comprobante debe ser JPG, PNG, WEBP o PDF.',
+                    ])
                     ->nullable()
                     ->columnSpanFull(),
 

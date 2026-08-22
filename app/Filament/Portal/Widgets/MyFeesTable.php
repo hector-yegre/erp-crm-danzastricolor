@@ -221,10 +221,14 @@ class MyFeesTable extends TableWidget
                 ->placeholder('N° de transferencia, Zelle, etc.'),
 
             FileUpload::make('receipt_path')
-                ->label('Comprobante (foto o capture)')
-                ->image()
+                ->label('Comprobante (foto, capture o PDF)')
+                ->disk('public')
                 ->directory('payment-receipts')
                 ->maxSize(4096)
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+                ->validationMessages([
+                    'mimetypes' => 'El comprobante debe ser JPG, PNG, WEBP o PDF.',
+                ])
                 ->required()
                 ->columnSpanFull(),
         ];

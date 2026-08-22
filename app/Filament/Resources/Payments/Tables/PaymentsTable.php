@@ -11,8 +11,10 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
 
 class PaymentsTable
 {
@@ -60,12 +62,35 @@ class PaymentsTable
                     ->label('Fecha')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
+
+                ImageColumn::make('receipt_path')
+                    ->label('Comprobante')
+                    ->disk('public')
+                    ->visibility('public')
+                    ->getStateUsing(fn (Payment $record): ?string => str_ends_with(mb_strtolower($record->receipt_path ?? ''), '.pdf')
+                        ? null // Los PDF no son miniaturizables; el modal los muestra.
+                        : $record->receipt_path)
+                    ->square()
+                    ->extraImgAttributes(['class' => 'object-contain', 'loading' => 'lazy'])
+                    ->placeholder('PDF')
+                    ->toggleable(),
             ])
             ->filters([
                 //
             ])
             ->recordActions([
                 EditAction::make(),
+
+                Action::make('viewReceipt')
+                    ->label('Ver comprobante')
+                    ->icon('heroicon-m-photo')
+                    ->color('gray')
+                    ->visible(fn (Payment $record): bool => filled($record->receipt_path)
+                        && Storage::disk('public')->exists($record->receipt_path))
+                    ->modalHeading(fn (Payment $record): string => 'Comprobante de '.($record->student?->full_name ?? 'pago #'.$record->id))
+                    ->modalContent(fn (Payment $record) => view('filament.payments.receipt-preview', ['payment' => $record]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Cerrar'),
 
                 Action::make('approvePayment')
                     ->label('Aprobar')

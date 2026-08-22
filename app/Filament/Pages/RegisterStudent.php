@@ -280,8 +280,8 @@ class RegisterStudent extends Page implements HasSchemas
                                 ->nullable(),
 
                             FileUpload::make('receipt_path')
-    ->label('Comprobante (Capture / Foto)')
-    ->image()
+    ->label('Comprobante (Capture / Foto / PDF)')
+    ->disk('public')
     ->directory('registration-receipts')
     ->columnSpanFull()
     // Define explícitamente los MIME types aceptados:
