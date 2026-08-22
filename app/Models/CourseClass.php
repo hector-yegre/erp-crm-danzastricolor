@@ -24,8 +24,7 @@ class CourseClass extends Model
         'capacity',
         'is_active',
     ];
-   
-    protected $guarded = [];
+
     protected $casts = [
         'schedule' => 'array',
         'is_active' => 'boolean', // <-- Crucial para que convierta 1/0 a true/false correctamente

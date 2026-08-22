@@ -14,8 +14,6 @@ class AcademicLevel extends Model
         'is_active',
     ];
 
-    protected $guarded = [];
-
     public function students(): BelongsToMany
     {
         return $this->belongsToMany(Student::class, 'academic_student')

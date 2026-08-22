@@ -12,8 +12,6 @@ class Student extends Model
 {
     use SoftDeletes;
 
-    protected $guarded = [];
-
     protected $fillable = [
         'user_id',
         'representative_id',
