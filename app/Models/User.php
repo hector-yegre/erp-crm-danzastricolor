@@ -117,4 +117,12 @@ class User extends Authenticatable
 
         return [];
     }
+
+    /**
+     * Indica si un estudiante pertenece al alcance de esta cuenta (portal).
+     */
+    public function ownsStudent(int $studentId): bool
+    {
+        return in_array($studentId, $this->getAccessibleStudentIds(), true);
+    }
 }
