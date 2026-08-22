@@ -13,9 +13,17 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;  
 use Illuminate\Support\Facades\URL;
 
-class StudentRegisteredNotification extends Notification
+class StudentRegisteredNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    /**
+     * Reintentos automáticos si el envío falla (ej: SMTP caído).
+     */
+    public int $tries = 3;
+
+    /** @var array<int, int> Segundos de espera entre reintentos */
+    public array $backoff = [60, 300];
 
     /**
      * Create a new notification instance.
