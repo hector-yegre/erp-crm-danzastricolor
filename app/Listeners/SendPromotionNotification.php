@@ -40,7 +40,7 @@ class SendPromotionNotification implements ShouldQueue
             return; // Sin cuenta asociada todavía (flujo de invitación manual).
         }
 
-        $recipient->notify(new class($student, $level) extends BaseNotification
+        $recipient->notify( new class($student, $level ) extends BaseNotification
         {
             public function __construct(
                 private Student $student,

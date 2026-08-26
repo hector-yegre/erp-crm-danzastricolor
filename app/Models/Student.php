@@ -94,4 +94,10 @@ class Student extends Model
             ->withPivot(['user_id', 'status', 'started_at', 'finished_at'])
             ->latest('academic_student.created_at');
     }
+    public function getNotificationEmail(): ?string
+    {
+        return $this->is_adult 
+            ? $this->email 
+            : $this->representative?->email;
+    }
 }

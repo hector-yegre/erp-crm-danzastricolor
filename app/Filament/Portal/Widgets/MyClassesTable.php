@@ -8,7 +8,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 class MyClassesTable extends TableWidget
 {
@@ -21,12 +20,16 @@ class MyClassesTable extends TableWidget
         return $table
             ->heading('Mis clases')
             ->query(fn (): Builder => CourseClass::query()
-                ->select('course_classes.*')
-                ->addSelect(DB::raw('MIN(ccs.enrolled_at) as ccs_enrolled_at'))
-                ->join('course_class_students as ccs', 'ccs.course_class_id', '=', 'course_classes.id')
-                ->whereIn('ccs.student_id', $ids)
-                ->where('ccs.status', 'active')
-                ->groupBy('course_classes.id'))
+                // Usamos whereHas para filtrar de forma limpia las clases del usuario
+                ->whereHas('students', function (Builder $query) use ($ids) {
+                    $query->whereIn('student_id', $ids)
+                          ->where('course_class_students.status', 'active');
+                })
+                // Añadimos dinámicamente la fecha mínima de inscripción de los estudiantes accesibles
+                ->withMin(['students as ccs_enrolled_at' => function (Builder $query) use ($ids) {
+                    $query->whereIn('student_id', $ids)
+                          ->where('course_class_students.status', 'active');
+                }], 'course_class_students.enrolled_at'))
             ->columns([
                 TextColumn::make('name')
                     ->label('Clase')
@@ -37,7 +40,7 @@ class MyClassesTable extends TableWidget
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => $state === 'recurrent' ? 'Recurrente' : 'Temporal'),
 
-                TextColumn::make('schedule')
+               /*  TextColumn::make('schedule')
                     ->label('Horario')
                     ->formatStateUsing(function ($state): string {
                         $slots = json_decode((string) $state, true);
@@ -49,7 +52,7 @@ class MyClassesTable extends TableWidget
                         return collect($slots)
                             ->map(fn ($v, $k) => is_int($k) ? (string) $v : ucfirst((string) $k).': '.(string) $v)
                             ->implode(' · ');
-                    }),
+                    }), */
 
                 TextColumn::make('location')
                     ->label('Lugar')

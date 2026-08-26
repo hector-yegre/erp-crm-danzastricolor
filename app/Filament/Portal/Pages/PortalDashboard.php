@@ -10,7 +10,7 @@ use Filament\Pages\Dashboard as BaseDashboard;
 
 class PortalDashboard extends BaseDashboard
 {
-    protected static ?string $title = 'Portal Familias';
+    protected static ?string $title = 'Informacion general';
 
     public function getHeaderWidgets(): array
     {

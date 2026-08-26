@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Filament\Resources\Students\RelationManagers;
 
 use App\Enums\LevelHistoryStatus;
@@ -8,10 +9,13 @@ use Filament\Actions\DetachAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Mail;
 
 class AcademicLevelsRelationManager extends RelationManager
 {
@@ -88,6 +92,15 @@ class AcademicLevelsRelationManager extends RelationManager
                             ->label('Fecha de Inicio')
                             ->default(now())
                             ->required(),
+
+                        // --- CONTROLES DE NOTIFICACIÓN ---
+                        Toggle::make('notify_system')
+                            ->label('Notificación interna en el sistema')
+                            ->default(true),
+
+                        Toggle::make('notify_email')
+                            ->label('Enviar correo al estudiante/representante')
+                            ->default(false),
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $student = $this->getOwnerRecord();
@@ -108,7 +121,36 @@ class AcademicLevelsRelationManager extends RelationManager
                         }
 
                         $data['user_id'] = auth()->id();
+
+                        // Extraemos las banderas para no intentar guardarlas en la tabla pivote de la BD
+                        $this->notifySystem = $data['notify_system'] ?? false;
+                        $this->notifyEmail = $data['notify_email'] ?? false;
+
+                        unset($data['notify_system'], $data['notify_email']);
+
                         return $data;
+                    })
+                    ->after(function (array $data, AcademicLevel $record) {
+                        $student = $this->getOwnerRecord();
+
+                        // 1. Notificación Interna (Filament System Notification)
+                        if (! empty($this->notifySystem)) {
+                            Notification::make()
+                                ->title('Asignación de Nivel Académico')
+                                ->body("Se ha asignado el nivel {$record->name} al estudiante {$student->first_name} {$student->last_name}.")
+                                ->success()
+                                ->sendToDatabase(auth()->user());
+                        }
+
+                        // 2. Notificación por Correo Electrónico
+                        if (! empty($this->notifyEmail)) {
+                            $email = $student->email ?? $student->representative?->email;
+
+                            if ($email) {
+                                // Aquí puedes despachar tu Mail class o Mailable de Laravel:
+                                // Mail::to($email)->send(new LevelAssignedMail($student, $record));
+                            }
+                        }
                     }),
             ])
             ->actions([
@@ -116,4 +158,8 @@ class AcademicLevelsRelationManager extends RelationManager
                 DetachAction::make()->label('Desvincular'),
             ]);
     }
+
+    // Propiedades temporales para transferir las opciones del formulario al hook after()
+    protected bool $notifySystem = false;
+    protected bool $notifyEmail = false;
 }

@@ -31,6 +31,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
             ->brandLogoHeight('2.5rem')
             ->brandName('Escuela integral danzas tricolor')
+            ->spa()
             ->colors([
                 'primary' => Color::Indigo,
             ])
