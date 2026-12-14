@@ -26,10 +26,11 @@ class PendingFeesStats extends StatsOverviewWidget
 
         $owing = StudentFee::query()
             ->whereIn('student_id', $ids)
+            ->where('exonerated', false)
             ->whereIn('status', [FeeStatus::Pending->value, FeeStatus::PartiallyPaid->value, FeeStatus::Overdue->value])
             ->get();
 
-        $owed = (float) $owing->sum('amount');
+        $owed = (float) $owing->sum(fn (StudentFee $fee) => $fee->totalDue());
         $nextDue = $owing->sortBy('due_date')->first()?->due_date;
 
         return [

@@ -30,6 +30,16 @@ class StudentFeeResource extends Resource
     protected static string | UnitEnum | null $navigationGroup = 'Cuentas por Cobrar (CxC):';
 
 
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->isStaff();
+    }
+
+    public static function canViewAny(): bool
+    {
+        return static::canAccess();
+    }
+
     /**
      * Filtra la consulta automáticamente según el rol del usuario
      */
@@ -38,13 +48,12 @@ class StudentFeeResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        // Si es Root, Admin o Staff ve absolutamente todas las cuotas
-        if (in_array($user->role, ['root', 'admin', 'staff'])){
+        if ($user?->isStaff()) {
             return $query;
-        } 
+        }
 
         // Si es Representante o Estudiante, ve ÚNICAMENTE sus cuotas
-        return $query->whereIn('student_id', $user->getAccessibleStudentIds());
+        return $query->whereIn('student_id', $user?->getAccessibleStudentIds() ?? []);
     }
 
     public static function form(Schema $schema): Schema

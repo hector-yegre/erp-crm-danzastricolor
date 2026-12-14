@@ -27,6 +27,11 @@ class PaymentResource extends Resource
     protected static ?string $recordTitleAttribute = 'reference_number';
     protected static string | UnitEnum | null $navigationGroup = 'Cuentas por Cobrar (CxC):';
 
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->isStaff();
+    }
+
     public static function form(Schema $schema): Schema
     {
         return PaymentForm::configure($schema);

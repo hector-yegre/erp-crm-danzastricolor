@@ -36,9 +36,10 @@
     <table class="section">
         <tr><td class="label">Estudiante</td><td>{{ $payment->student?->first_name }} {{ $payment->student?->last_name }}</td></tr>
         <tr><td class="label">Cédula</td><td>{{ $payment->student?->id_document ?? '—' }}</td></tr>
-        <tr><td class="label">Cuota vinculada</td><td>{{ $payment->studentFee ? $payment->studentFee->period : 'Pago no vinculado a cuota' }}</td></tr>
+        <tr><td class="label">Concepto / Razón</td><td>{{ $payment->concept ?? ($payment->studentFee ? 'Mensualidad · '.$payment->studentFee->period : 'Pago no vinculado a cuota') }}</td></tr>
         <tr><td class="label">Método de pago</td><td>{{ \App\Enums\PaymentMethod::tryFrom($payment->payment_method)?->getLabel() ?? $payment->payment_method }}</td></tr>
         <tr><td class="label">Referencia</td><td>{{ $payment->reference_number ?? '—' }}</td></tr>
+        <tr><td class="label">Cobrado por</td><td>{{ $payment->approver?->name ?? 'Caja' }}</td></tr>
     </table>
 
     <table class="totals">

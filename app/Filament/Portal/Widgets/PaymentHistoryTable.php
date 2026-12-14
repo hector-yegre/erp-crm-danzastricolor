@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class PaymentHistoryTable extends TableWidget
 {
-    protected static ?int $sort = 4;
+    protected static ?int $sort = 5;
 
     public function table(Table $table): Table
     {

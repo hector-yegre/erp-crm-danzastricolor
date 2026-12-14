@@ -5,6 +5,8 @@ namespace App\Filament\Resources\Payments\Tables;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
+use App\Services\CourseClassPaymentService;
+use App\Services\PaymentReminderService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -13,6 +15,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
@@ -41,6 +44,12 @@ class PaymentsTable
                     ->label('Método')
                     ->badge()
                     ->formatStateUsing(fn (string $state): string => PaymentMethod::tryFrom($state)?->getLabel() ?? $state),
+
+                TextColumn::make('concept')
+                    ->label('Concepto')
+                    ->placeholder('Mensualidad')
+                    ->searchable()
+                    ->sortable(),
 
                 TextColumn::make('amount')
                     ->label('Monto Pagado')
@@ -72,6 +81,12 @@ class PaymentsTable
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
 
+                TextColumn::make('last_reminder_sent_at')
+                    ->label('Último recordatorio')
+                    ->dateTime('d/m/Y H:i')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 ImageColumn::make('receipt_path')
                     ->label('Comprobante')
                     ->disk('public')
@@ -85,10 +100,53 @@ class PaymentsTable
                     ->toggleable(),
             ])
             ->filters([
-                //
+                SelectFilter::make('status')
+                    ->label('Estado')
+                    ->options(collect(PaymentStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->getLabel()])),
             ])
             ->recordActions([
                 EditAction::make(),
+
+                Action::make('sendClassCostReminder')
+                    ->label('Enviar Recordatorio')
+                    ->icon('heroicon-m-bell-alert')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Enviar recordatorio de costo de clase')
+                    ->modalDescription('Se enviará un recordatorio por correo y campana del portal por este pago pendiente de clase eventual.')
+                    ->visible(fn (Payment $record): bool => (bool) auth()->user()?->isStaff()
+                        && $record->status === PaymentStatus::Pending->value
+                        && blank($record->receipt_path)
+                        && $record->courseClassEnrollments()->exists())
+                    ->action(function (Payment $record): void {
+                        $sent = PaymentReminderService::sendClassCostReminder($record, force: true);
+
+                        Notification::make()
+                            ->title($sent ? 'Recordatorio enviado' : 'No se pudo enviar')
+                            ->color($sent ? 'success' : 'warning')
+                            ->send();
+                    }),
+
+                Action::make('cancelClassCost')
+                    ->label('Anular Costo de Clase')
+                    ->icon('heroicon-m-trash')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Anular cargo pendiente de clase')
+                    ->modalDescription('Elimina el pago pendiente por costo adicional de clase eventual (solo personal autorizado). La inscripción en la clase se mantiene.')
+                    ->visible(fn (Payment $record): bool => (bool) auth()->user()?->isStaff()
+                        && $record->status === PaymentStatus::Pending->value
+                        && $record->courseClassEnrollments()->exists())
+                    ->action(function (Payment $record): void {
+                        foreach ($record->courseClassEnrollments as $enrollment) {
+                            CourseClassPaymentService::cancelPendingForEnrollment((int) $enrollment->id);
+                        }
+
+                        Notification::make()
+                            ->success()
+                            ->title('Costo de clase anulado')
+                            ->send();
+                    }),
 
                 Action::make('viewReceipt')
                     ->label('Ver comprobante')
@@ -106,10 +164,9 @@ class PaymentsTable
                     ->icon('heroicon-m-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalDescription('El pago quedará aprobado y la cuota vinculada se actualizará automáticamente.')
+                    ->modalDescription('El pago quedará aprobado. Si está vinculado a una mensualidad, la cuota se actualizará automáticamente.')
                     ->visible(fn (Payment $record): bool => $record->status === PaymentStatus::Pending->value
-                        && auth()->user()->isStaff()
-                        && in_array(auth()->user()->role, ['root', 'admin', 'secretary']))
+                        && (bool) auth()->user()?->isStaff())
                     ->action(function (Payment $record): void {
                         // El hook saved dispara PaymentApproved y reconcilia la cuota.
                         $record->update([
@@ -130,8 +187,7 @@ class PaymentsTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->visible(fn (Payment $record): bool => $record->status === PaymentStatus::Pending->value
-                        && auth()->user()->isStaff()
-                        && in_array(auth()->user()->role, ['root', 'admin', 'secretary']))
+                        && (bool) auth()->user()?->isStaff())
                     ->form([
                         Textarea::make('reason')
                             ->label('Motivo del rechazo')

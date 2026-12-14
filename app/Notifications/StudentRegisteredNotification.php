@@ -5,25 +5,14 @@ use App\Models\Payment;
 use App\Models\Student;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 use Illuminate\Support\HtmlString;  
 use Illuminate\Support\Facades\URL;
 
-class StudentRegisteredNotification extends Notification implements ShouldQueue
+class StudentRegisteredNotification extends Notification
 {
-    use Queueable;
-
-    /**
-     * Reintentos automáticos si el envío falla (ej: SMTP caído).
-     */
-    public int $tries = 3;
-
-    /** @var array<int, int> Segundos de espera entre reintentos */
-    public array $backoff = [60, 300];
 
     /**
      * Create a new notification instance.

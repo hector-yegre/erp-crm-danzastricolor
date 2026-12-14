@@ -2,62 +2,29 @@
 
 namespace App\Console\Commands;
 
-use App\Models\StudentFee;
-use App\Models\User;
-use App\Notifications\FeeStatusNotification;
-use Carbon\Carbon;
+use App\Services\PaymentReminderService;
 use Illuminate\Console\Command;
 
 class CheckPendingFees extends Command
 {
     protected $signature = 'fees:check-status';
-    protected $description = 'Verifica cuotas vencidas y envía recordatorios automáticos de pago.';
 
-    public function handle(): void
+    protected $description = 'Verifica cuotas vencidas, aplica recordatorios preventivos y reenvía avisos de mora recurrente.';
+
+    public function handle(): int
     {
-        $today = Carbon::today();
+        $stats = PaymentReminderService::checkAndNotifyOverdueAndUpcoming();
 
-        // 1. Marcar cuotas como VENCIDAS ('overdue') si superaron la fecha límite
-        StudentFee::query()
-            ->with(['student.representative.user', 'student.user'])
-            ->whereIn('status', ['pending', 'partially_paid'])
-            ->whereDate('due_date', '<', $today)
-            ->chunkById(100, function ($fees) {
-                // Actualización en bloque (1 query por chunk) en vez de una por fila
-                StudentFee::whereIn('id', $fees->pluck('id'))->update(['status' => 'overdue']);
+        $this->info('Verificación y envío de recordatorios completado.');
+        $this->line("Marcadas vencidas: {$stats['marked_overdue']}");
+        $this->line("Avisos iniciales de mora: {$stats['overdue_notified']}");
+        $this->line("Recordatorios recurrentes de mora: {$stats['recurring_overdue_notified']}");
+        $this->line("Recordatorios preventivos: {$stats['upcoming_notified']}");
 
-                foreach ($fees as $fee) {
-                    // Reflejamos el nuevo estado en el modelo para las notificaciones
-                    $fee->status = 'overdue';
+        if ($stats['errors'] > 0) {
+            $this->warn("Errores de entrega de correo registrados en logs: {$stats['errors']}");
+        }
 
-                    $this->notifyTarget($fee, 'overdue');
-                }
-            });
-
-        // 2. Recordatorio 3 días antes del vencimiento
-        $reminderDate = $today->copy()->addDays(3);
-        StudentFee::query()
-            ->with(['student.representative.user', 'student.user'])
-            ->where('status', 'pending')
-            ->whereDate('due_date', $reminderDate)
-            ->chunkById(100, function ($fees) {
-                foreach ($fees as $fee) {
-                    $this->notifyTarget($fee, 'reminder');
-                }
-            });
-
-        $this->info('Verificación y envío de notificaciones de cuotas completado.');
-    }
-
-    /**
-     * Notifica al representante (si es menor) o al propio estudiante.
-     */
-    private function notifyTarget(StudentFee $fee, string $type): void
-    {
-        /** @var User|null $targetUser */
-        $targetUser = $fee->student->representative?->user
-            ?? $fee->student->user;
-
-        $targetUser?->notify(new FeeStatusNotification($fee, $type));
+        return self::SUCCESS;
     }
 }

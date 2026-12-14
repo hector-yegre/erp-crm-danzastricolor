@@ -3,24 +3,19 @@
 namespace App\Notifications;
 
 use App\Models\Payment;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Avisa a la familia (representante o alumno adulto) la decisión del
- * personal sobre un comprobante: aprobado o rechazado (con motivo).
+ * Avisa a la familia (representante o alumno adulto) la decisión sobre un
+ * pago: aprobado con la razón cobrada y el recibo/factura en PDF adjunto,
+ * o rechazado con su motivo.
+ *
+ * Síncrono a propósito: sin worker de cola, los correos no se entregarían.
  */
-class PaymentStatusNotification extends Notification implements ShouldQueue
+class PaymentStatusNotification extends Notification
 {
-    use Queueable;
-
-    public int $tries = 3;
-
-    /** @var array<int, int> */
-    public array $backoff = [60, 300];
-
     public function __construct(
         public Payment $payment,
         public string $status,
@@ -32,7 +27,6 @@ class PaymentStatusNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        // Correo + campana del portal.
         return ['mail', 'database'];
     }
 
@@ -40,17 +34,24 @@ class PaymentStatusNotification extends Notification implements ShouldQueue
     {
         $studentName = trim(($this->payment->student?->first_name ?? '').' '.($this->payment->student?->last_name ?? ''));
         $amount = '$ '.number_format((float) $this->payment->amount_in_usd, 2).' USD';
+        $concept = $this->payment->concept;
 
         if ($this->status === 'approved') {
+            $this->payment->loadMissing(['student', 'studentFee']);
+
+            $receiptPdf = Pdf::loadView('pdf.payment-receipt', ['payment' => $this->payment])->output();
+
             return (new MailMessage)
-                ->subject('Pago aprobado - Danzas Tricolor')
-                ->greeting("¡Buenas noticias, {$notifiable->name}!")
-                ->line("El comprobante de pago de **{$studentName}** por **{$amount}** fue revisado y **APROBADO**.")
+                ->subject($concept ? "Pago aprobado: {$concept} · {$studentName}" : 'Pago aprobado · Danzas Tricolor')
+                ->greeting("¡Hola, {$notifiable->name}!")
+                ->line('Confirmamos el pago de la razón **'.($concept ?: 'registrada')."** del estudiante **{$studentName}** por **{$amount}**.")
+                ->line('**Método:** '.($this->payment->payment_method ?? '—').' · **Referencia:** '.($this->payment->reference_number ?? '—'))
                 ->line($this->payment->studentFee
-                    ? "La cuota del período {$this->payment->studentFee->period} ya refleja tu abono."
-                    : 'El pago quedó registrado correctamente.')
+                    ? "La cuota del período {$this->payment->studentFee->period} ya está al día."
+                    : 'Adjuntamos tu recibo oficial.')
                 ->action('Ver mis pagos', url('/portal'))
-                ->salutation('Escuela Integral Danzas Tricolor');
+                ->salutation('Escuela Integral Danzas Tricolor')
+                ->attachData($receiptPdf, "Recibo_{$this->payment->id}.pdf", ['mime' => 'application/pdf']);
         }
 
         return (new MailMessage)
@@ -70,6 +71,7 @@ class PaymentStatusNotification extends Notification implements ShouldQueue
     {
         $studentName = trim(($this->payment->student?->first_name ?? '').' '.($this->payment->student?->last_name ?? ''));
         $approved = $this->status === 'approved';
+        $concept = $this->payment->concept;
 
         // Formato de campana de Filament (data->format = filament); sin esta
         // clave el componente DatabaseNotifications no muestra el aviso.
@@ -79,7 +81,7 @@ class PaymentStatusNotification extends Notification implements ShouldQueue
             'icon' => $approved ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle',
             'title' => $approved ? 'Pago aprobado' : 'Comprobante rechazado',
             'body' => $approved
-                ? "{$studentName}: tu pago de $ ".number_format((float) $this->payment->amount_in_usd, 2).' USD fue aprobado.'
+                ? ($concept ? "Razón: {$concept} · " : '')."{$studentName} pagó $ ".number_format((float) $this->payment->amount_in_usd, 2).' USD.'
                 : "{$studentName}: ".($this->reason ?: 'tu comprobante fue rechazado.').' Sube uno nuevo desde el portal.',
             'actions' => [
                 [

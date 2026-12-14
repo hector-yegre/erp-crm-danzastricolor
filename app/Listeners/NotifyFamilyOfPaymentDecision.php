@@ -20,8 +20,7 @@ class NotifyFamilyOfPaymentDecision
             return;
         }
 
-        $recipient = $event->payment->student->representative?->user
-            ?? $event->payment->student->user;
+        $recipient = $event->payment->student->notificationUser();
 
         if (! $recipient?->email) {
             return; // Sin cuenta asociada todavía.
