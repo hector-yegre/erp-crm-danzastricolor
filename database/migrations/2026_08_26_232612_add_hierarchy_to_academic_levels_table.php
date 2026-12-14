@@ -6,18 +6,28 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * Run the migrations.
+     */
     public function up(): void
     {
         Schema::table('academic_levels', function (Blueprint $table) {
-            // Mensualidad de referencia del nivel (USD). Nula para niveles sin tarifa definida.
-            $table->decimal('price', 10, 2)->nullable()->after('description');
+            //$
+            $table->unsignedInteger('hierarchy')
+                ->nullable()
+                ->after('description') // Ubica la columna después de 'description'
+                ->comment('Orden jerárquico del nivel académico');
         });
     }
 
+    /**
+     * Reverse the migrations.
+     */
     public function down(): void
     {
         Schema::table('academic_levels', function (Blueprint $table) {
-            $table->dropColumn('price');
+            //
+            $table->dropColumn('hierarchy');
         });
     }
 };
