@@ -17,19 +17,42 @@ enum Roles: string implements HasLabel
     case LEGACY_STAFF = 'staff';
 
     /**
-     * Roles con acceso pleno al panel administrativo (personal de la academia).
+     * Roles administrativos con acceso pleno al panel /admin (excluye teacher,
+     * cuyo panel dedicado es /tbprofesor).
      *
      * @return array<int, string>
      */
-    public static function staffRoleValues(): array
+    public static function adminPanelRoleValues(): array
     {
         return [
             self::ROOT->value,
             self::ADMIN->value,
             self::SECRETARY->value,
-            self::TEACHER->value,
             self::LEGACY_STAFF->value,
         ];
+    }
+
+    /**
+     * Roles de dirección con acceso a configuración, usuarios, canales y nómina docente.
+     *
+     * @return array<int, string>
+     */
+    public static function adminManagementRoleValues(): array
+    {
+        return [
+            self::ROOT->value,
+            self::ADMIN->value,
+        ];
+    }
+
+    /**
+     * Roles con acceso al panel administrativo (alias de adminPanelRoleValues).
+     *
+     * @return array<int, string>
+     */
+    public static function staffRoleValues(): array
+    {
+        return self::adminPanelRoleValues();
     }
 
     /**

@@ -43,8 +43,8 @@ class SetPassword extends SimplePage implements HasForms
                 ->warning()
                 ->send();
 
-            // Cada perfil inicia en SU panel: staff en /admin, familias en /portal
-            $this->redirect($userModel->isStaff() ? '/admin/login' : '/portal/login');
+            // Cada perfil inicia en SU panel: staff en /admin, docentes en /tbprofesor, familias en /portal
+            $this->redirect(rtrim($userModel->homePanelUrl(), '/').'/login');
             return;
         }
 
@@ -130,8 +130,7 @@ class SetPassword extends SimplePage implements HasForms
 
         auth()->login($user);
 
-        // Cada perfil aterriza en SU panel: staff en /admin, familias en /portal.
-        // Evita el 403 de RestrictPanelAccess para student/representative.
-        $this->redirect($user->isStaff() ? config('filament.home_url', '/admin') : '/portal');
+        // Cada perfil aterriza en SU panel: staff en /admin, docentes en /tbprofesor, familias en /portal.
+        $this->redirect($user->homePanelUrl());
     }
 }

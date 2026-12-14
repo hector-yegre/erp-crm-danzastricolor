@@ -20,9 +20,13 @@ class RestrictPanelAccess
         $user = $request->user();
 
         if ($user && ! $user->isStaff()) {
+            if ($user->isTeacher()) {
+                abort(403, 'Los docentes deben acceder exclusivamente al panel docente (/tbprofesor).');
+            }
+
             auth()->logout();
 
-            abort(403, 'Tu cuenta no tiene acceso al panel administrativo. Comunícate con la academia si crees que es un error.');
+            abort(403, 'Tu cuenta no tiene acceso al panel administrativo. Usa el portal familiar (/portal) o comunícate con la academia.');
         }
 
         return $next($request);

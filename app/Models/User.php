@@ -12,14 +12,25 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 
-#[Fillable(['name', 'email', 'password', 'role'])]
+#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'teacher_id'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
     use HasRoles;
+
+    /**
+     * Determina si el usuario puede acceder a un panel de Filament.
+     * Las cuentas desvinculadas (is_active = false) quedan sin acceso.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return (bool) $this->is_active;
+    }
 
     /**
      * Se ejecuta automáticamente en eventos del modelo
@@ -47,6 +58,7 @@ class User extends Authenticatable
             'email' => 'string',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
             
         ];
     }
@@ -68,6 +80,12 @@ class User extends Authenticatable
         return $this->hasOne(Student::class);
     }
 
+    // Docente vinculado a esta cuenta de acceso (panel /tbprofesor)
+    public function teacher(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Teacher::class, 'teacher_id');
+    }
+
     // --- Métodos Auxiliares ---
 
     /**
@@ -86,13 +104,65 @@ class User extends Authenticatable
     }
 
     /**
-     * Indica si el usuario pertenece al personal con acceso pleno al panel.
+     * Indica si el usuario posee al menos uno de los nombres de rol indicados.
+     *
+     * @param  array<int, string>  $roles
+     */
+    public function hasAnyRoleName(array $roles): bool
+    {
+        return collect($this->effectiveRoleNames())
+            ->intersect($roles)
+            ->isNotEmpty();
+    }
+
+    /**
+     * Indica si el usuario pertenece al personal administrativo con acceso a /admin
+     * (root, admin, secretary, staff legacy; excluye teacher).
      */
     public function isStaff(): bool
     {
-        return collect($this->effectiveRoleNames())
-            ->intersect(\App\Suport\Roles::staffRoleValues())
-            ->isNotEmpty();
+        return $this->hasAnyRoleName(\App\Suport\Roles::adminPanelRoleValues());
+    }
+
+    /**
+     * Indica si el usuario es administrador o root (acceso a Usuarios,
+     * Configuración, Canales de Pago, Nómina Docente y sobre-cupos).
+     */
+    public function isAdminOrRoot(): bool
+    {
+        return $this->hasAnyRoleName(\App\Suport\Roles::adminManagementRoleValues());
+    }
+
+    /**
+     * Indica si el usuario tiene el rol máximo root (borrado definitivo / corrección histórica).
+     */
+    public function isRoot(): bool
+    {
+        return $this->hasAnyRoleName([\App\Suport\Roles::ROOT->value]);
+    }
+
+    /**
+     * Indica si el usuario tiene rol docente (panel /tbprofesor).
+     */
+    public function isTeacher(): bool
+    {
+        return $this->hasAnyRoleName([\App\Suport\Roles::TEACHER->value]);
+    }
+
+    /**
+     * Ruta base del panel correspondiente al rol del usuario.
+     */
+    public function homePanelUrl(): string
+    {
+        if ($this->isStaff()) {
+            return config('filament.home_url', '/admin');
+        }
+
+        if ($this->isTeacher()) {
+            return '/tbprofesor';
+        }
+
+        return '/portal';
     }
 
     /**
