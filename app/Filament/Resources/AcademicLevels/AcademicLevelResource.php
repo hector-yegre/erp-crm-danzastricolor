@@ -28,6 +28,11 @@ class AcademicLevelResource extends Resource
     protected static ?string $modelLabel = 'Nivel Academico';
     protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
 
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->isStaff();
+    }
+
 
     public static function form(Schema $schema): Schema
     {

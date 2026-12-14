@@ -4,22 +4,28 @@ namespace App\Filament\Resources\Students\RelationManagers;
 
 use App\Enums\LevelHistoryStatus;
 use App\Models\AcademicLevel;
+use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Actions\AttachAction;
 use Filament\Actions\DetachAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables\Columns\Layout\Split;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
 
 class AcademicLevelsRelationManager extends RelationManager
 {
     protected static string $relationship = 'academicLevels';
+
+    protected static ?string $title = 'Historial Académico';
 
     public function isReadOnly(): bool
     {
@@ -55,30 +61,16 @@ class AcademicLevelsRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('name')
-            ->columns([
-                TextColumn::make('name')
-                    ->label('Nivel Académico')
-                    ->searchable(),
+            ->heading(function (): string {
+                $student = $this->getOwnerRecord();
 
-                TextColumn::make('pivot.status')
-                    ->label('Estatus')
-                    ->badge()
-                    ->color(fn (?string $state): string => LevelHistoryStatus::tryFrom((string) $state)?->getColor() ?? 'primary'),
-
-                TextColumn::make('pivot.started_at')
-                    ->label('Inicio')
-                    ->date('d/m/Y'),
-
-                TextColumn::make('pivot.finished_at')
-                    ->label('Fin')
-                    ->date('d/m/Y')
-                    ->placeholder('En curso'),
-            ])
+                return "Historial Académico de {$student->full_name}";
+            })
             ->headerActions([
                 AttachAction::make()
                     ->label('Asignar Nivel Académico')
                     ->preloadRecordSelect()
-                    ->recordSelectOptionsQuery(fn ($query) => $query->where('is_active', true))
+                    ->recordSelectOptionsQuery(fn ($query) => $query->where('is_active', true)->orderBy('hierarchy'))
                     ->form(fn (AttachAction $action): array => [
                         $action->getRecordSelect(),
 
@@ -92,74 +84,130 @@ class AcademicLevelsRelationManager extends RelationManager
                             ->label('Fecha de Inicio')
                             ->default(now())
                             ->required(),
-
-                        // --- CONTROLES DE NOTIFICACIÓN ---
-                        Toggle::make('notify_system')
-                            ->label('Notificación interna en el sistema')
-                            ->default(true),
-
-                        Toggle::make('notify_email')
-                            ->label('Enviar correo al estudiante/representante')
-                            ->default(false),
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $student = $this->getOwnerRecord();
+                        $status = $data['status'] instanceof \BackedEnum
+                            ? $data['status']->value
+                            : ($data['status'] ?? 'active');
 
-                        // Si el nuevo nivel entra como 'active'
-                        if (($data['status'] ?? 'active') === 'active') {
-                            // Cierra el nivel activo anterior
-                            $activeLevels = $student->academicLevels()
-                                ->wherePivot('status', 'active')
-                                ->get();
-
-                            foreach ($activeLevels as $level) {
-                                $student->academicLevels()->updateExistingPivot($level->id, [
-                                    'status' => 'promoted',
-                                    'finished_at' => $data['started_at'] ?? now(),
-                                ]);
-                            }
+                        // Si el nuevo nivel entra como 'active', cierra SOLO las filas pivote
+                        // actualmente activas (por ID exacto, sin tocar historial previo repetido).
+                        if ($status === 'active') {
+                            DB::transaction(function () use ($student, $data): void {
+                                DB::table('academic_student')
+                                    ->where('student_id', $student->id)
+                                    ->where('status', 'active')
+                                    ->update([
+                                        'status' => 'promoted',
+                                        'finished_at' => $data['started_at'] ?? now()->toDateString(),
+                                        'updated_at' => now(),
+                                    ]);
+                            });
                         }
 
                         $data['user_id'] = auth()->id();
 
-                        // Extraemos las banderas para no intentar guardarlas en la tabla pivote de la BD
-                        $this->notifySystem = $data['notify_system'] ?? false;
-                        $this->notifyEmail = $data['notify_email'] ?? false;
-
-                        unset($data['notify_system'], $data['notify_email']);
-
                         return $data;
-                    })
-                    ->after(function (array $data, AcademicLevel $record) {
-                        $student = $this->getOwnerRecord();
-
-                        // 1. Notificación Interna (Filament System Notification)
-                        if (! empty($this->notifySystem)) {
-                            Notification::make()
-                                ->title('Asignación de Nivel Académico')
-                                ->body("Se ha asignado el nivel {$record->name} al estudiante {$student->first_name} {$student->last_name}.")
-                                ->success()
-                                ->sendToDatabase(auth()->user());
-                        }
-
-                        // 2. Notificación por Correo Electrónico
-                        if (! empty($this->notifyEmail)) {
-                            $email = $student->email ?? $student->representative?->email;
-
-                            if ($email) {
-                                // Aquí puedes despachar tu Mail class o Mailable de Laravel:
-                                // Mail::to($email)->send(new LevelAssignedMail($student, $record));
-                            }
-                        }
                     }),
             ])
-            ->actions([
+            ->columns([
+                Stack::make([
+                    Split::make([
+                        TextColumn::make('name')
+                            ->label('Nivel Académico')
+                            ->weight(FontWeight::Bold)
+                            ->icon('heroicon-m-academic-cap')
+                            ->color('primary')
+                            ->grow(),
+
+                        TextColumn::make('pivot.status')
+                            ->badge()
+                            ->formatStateUsing(fn (?string $state): string => LevelHistoryStatus::tryFrom((string) $state)?->getLabel() ?? ($state ?? '—'))
+                            ->color(fn (?string $state): string => LevelHistoryStatus::tryFrom((string) $state)?->getColor() ?? 'primary')
+                            ->grow(false),
+                    ])->extraAttributes(['class' => 'items-center pb-2 border-b border-gray-100 dark:border-gray-800']),
+
+                    Split::make([
+                        TextColumn::make('pivot.started_at')
+                            ->icon('heroicon-m-calendar')
+                            ->prefix('Inicio: ')
+                            ->date('d/m/Y')
+                            ->color('gray')
+                            ->size('sm'),
+
+                        TextColumn::make('pivot.finished_at')
+                            ->icon('heroicon-m-clock')
+                            ->prefix('Fin: ')
+                            ->formatStateUsing(function ($state, $record): string {
+                                if (! empty($state)) {
+                                    return Carbon::parse($state)->format('d/m/Y');
+                                }
+
+                                $status = $record->pivot->status ?? null;
+                                if ($status === 'active' || $status === LevelHistoryStatus::Active->value) {
+                                    return 'En curso';
+                                }
+
+                                return 'Finalizado';
+                            })
+                            ->color('gray')
+                            ->size('sm'),
+                    ])->extraAttributes(['class' => 'pt-2 text-xs text-gray-500']),
+                ])
+                    ->space(2)
+                    ->extraAttributes([
+                        'class' => 'p-4 my-1 bg-white dark:bg-gray-900 rounded-xl shadow-sm border-l-4 border-primary-500 hover:shadow-md transition-all',
+                    ]),
+            ])
+            ->contentGrid([
+                'default' => 1,
+                'sm' => 1,
+                'md' => 1,
+            ])
+            ->recordActions([
+                Action::make('closeLevel')
+                    ->label('Cerrar Nivel')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('info')
+                    ->visible(fn ($record): bool => ($record->pivot->status ?? null) === LevelHistoryStatus::Active->value)
+                    ->form([
+                        Select::make('status')
+                            ->label('Motivo de cierre')
+                            ->options([
+                                LevelHistoryStatus::Completed->value => LevelHistoryStatus::Completed->getLabel(),
+                                LevelHistoryStatus::Dropped->value => LevelHistoryStatus::Dropped->getLabel(),
+                            ])
+                            ->default(LevelHistoryStatus::Completed->value)
+                            ->required(),
+
+                        DatePicker::make('finished_at')
+                            ->label('Fecha de Finalización')
+                            ->default(now())
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data): void {
+                        DB::table('academic_student')
+                            ->where('id', $record->pivot->id)
+                            ->update([
+                                'status' => $data['status'],
+                                'finished_at' => $data['finished_at'],
+                                'updated_at' => now(),
+                            ]);
+
+                        Notification::make()
+                            ->success()
+                            ->title('Nivel cerrado')
+                            ->body('El registro quedó preservado en el récord académico.')
+                            ->send();
+                    }),
+
                 EditAction::make(),
-                DetachAction::make()->label('Desvincular'),
+
+                // Borrado físico reservado exclusivamente a root por error de carga.
+                DetachAction::make()
+                    ->label('Eliminar (root)')
+                    ->visible(fn (): bool => (bool) auth()->user()?->isRoot()),
             ]);
     }
-
-    // Propiedades temporales para transferir las opciones del formulario al hook after()
-    protected bool $notifySystem = false;
-    protected bool $notifyEmail = false;
 }

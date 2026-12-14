@@ -6,69 +6,98 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Tables\Table;
+use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\Layout\Split;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\BadgeColumn; // O TextColumn con ->badge()
-use Filament\Resources\Resource;
+use Filament\Tables\Table;
 
 class CourseClassesTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->contentGrid([
+                'default' => 1,
+                'md' => 2,
+                'xl' => 3,
+            ])
             ->columns([
-                //
-                TextColumn::make('name')
-                    ->label('Nombre')
-                    ->searchable()
-                    ->weight('bold'),
+                Stack::make([
+                    // Cabecera: Nombre de la Formación y Estado Activo/Inactivo
+                    Split::make([
+                        TextColumn::make('name')
+                            ->label('Nombre')
+                            ->searchable()
+                            ->weight(FontWeight::Bold)
+                            ->color('primary')
+                            ->size('lg')
+                            ->grow(),
 
-                BadgeColumn::make('type')
-                    ->label('Tipo')
-                    ->colors([
-                        'primary' => 'recurrent',
-                        'warning' => 'temporary',
-                    ])
-                    ->formatStateUsing(fn ($state) => $state === 'recurrent' ? 'Recurrente' : 'Temporal'),
+                        IconColumn::make('is_active')
+                            ->label('Estado')
+                            ->boolean()
+                            ->trueIcon('heroicon-o-check-circle')
+                            ->falseIcon('heroicon-o-x-circle')
+                            ->trueColor('success')
+                            ->falseColor('danger')
+                            ->grow(false),
+                    ])->extraAttributes(['class' => 'items-center pb-2 border-b border-gray-100 dark:border-gray-800']),
 
-                TextColumn::make('location')
-                    ->label('Ubicación'),
+                    // Badge de Tipo (Recurrente / Temporal)
+                    Split::make([
+                        TextColumn::make('type')
+                            ->badge()
+                            ->color(fn (?string $state): string => match ($state) {
+                                'recurrent' => 'primary',
+                                'temporary' => 'warning',
+                                default => 'gray',
+                            })
+                            ->formatStateUsing(fn (?string $state) => match ($state) {
+                                'recurrent' => 'Recurrente',
+                                'temporary' => 'Temporal',
+                                default => $state ?? 'S/I',
+                            })
+                            ->grow(false),
 
-                // Aquí formateamos el JSON del horario para que se vea legible
-               /*  TextColumn::make('schedule')
-                    ->label('Horarios')
-                    ->formatStateUsing(function ($state) {
-                        if (empty($state)) return 'N/A';
-                        
-                        // Recorremos el array guardado en el JSON
-                        $output = '';
-                        foreach ($state as $item) {
-                            $output .= "{$item['day']}: {$item['start_time']} - {$item['end_time']}<br>";
-                        }
-                        return $output;
-                    })
-                    ->html(), // Habilitamos HTML para los <br>
- */             
-                IconColumn::make('is_active')
-    ->label('Estado')
-    ->boolean() // Muestra un check verde si es true y una X roja si es false
-    ->trueIcon('heroicon-o-check-circle')
-    ->falseIcon('heroicon-o-x-circle')
-    ->trueColor('success')
-    ->falseColor('danger'),
-                TextColumn::make('start_date')
-                    ->label('Inicio')
-                    ->date('d/m/Y')
-                    ->sortable(),
+                        TextColumn::make('extra_cost_amount')
+                            ->label('Costo adicional')
+                            ->money('USD')
+                            ->badge()
+                            ->color('danger')
+                            ->grow(false)
+                            ->visible(fn ($record = null): bool => $record !== null && (bool) $record->has_extra_cost && $record->type === 'temporary'),
+                    ]),
 
+                    // Ubicación / Sede
+                    TextColumn::make('location')
+                        ->label('Ubicación')
+                        ->icon('heroicon-m-map-pin')
+                        ->color('gray')
+                        ->size('sm')
+                        ->formatStateUsing(fn ($state) => $state ?: 'Sin ubicación asignada'),
+
+                    // Fecha de Inicio (Solo visible si existe)
+                    TextColumn::make('start_date')
+                        ->icon('heroicon-m-calendar')
+                        ->prefix('Inicio: ')
+                        ->date('d/m/Y')
+                        ->color('gray')
+                        ->size('xs')
+                        ->visible(fn ($record) => ! empty($record?->start_date)),
+                ])
+                ->space(2)
+                ->extraAttributes([
+                    'class' => 'p-4 my-1 bg-white dark:bg-gray-900 rounded-xl shadow-sm border-l-4 border-info-500 hover:shadow-md transition-all',
+                ]),
             ])
             ->filters([
                 //
             ])
             ->recordActions([
                 ViewAction::make()
-                ->label('Ver / Alumnos'),
+                    ->label('Ver / Alumnos'),
                 EditAction::make(),
             ])
             ->toolbarActions([

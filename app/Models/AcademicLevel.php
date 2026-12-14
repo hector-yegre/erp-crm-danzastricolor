@@ -11,12 +11,12 @@ class AcademicLevel extends Model
     protected $fillable = [
         'name',
         'description',
-        'price',
+        'hierarchy',
         'is_active',
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
+        'hierarchy' => 'integer',
         'is_active' => 'boolean',
     ];
 

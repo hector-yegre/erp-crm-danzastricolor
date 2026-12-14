@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Students\Tables;
 
+use App\Filament\Resources\Students\StudentResource;
 use App\Models\Student;
 use App\Notifications\StudentRegisteredNotification;
 use Filament\Actions\Action;
@@ -13,8 +14,13 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification as FilamentNotification;
+use Filament\Support\Enums\VerticalAlignment;
+use Filament\Tables\Columns\Layout\Split;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\RecordActionsPosition;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Database\Eloquent\Builder;
@@ -24,82 +30,88 @@ class StudentsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(fn (Student $record): string => StudentResource::getUrl('view', ['record' => $record]))
             ->columns([
-                TextColumn::make('representative.first_name')
-                    ->label('Representante')
-                    ->formatStateUsing(fn ($state, $record) => $record->representative ? $record->representative->first_name . ' ' . $record->representative->last_name : 'N/A')
-                    ->badge()
-                    // Los puntos hacen que Filament genere json_extract sobre
-                    // una columna inexistente ("malformed JSON" en SQLite);
-                    // buscamos con whereHas explicito.
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas(
-                        'representative',
-                        fn (Builder $rq) => $rq->where(fn (Builder $wq) => $wq
-                            ->where('first_name', 'like', "%{$search}%")
-                            ->orWhere('last_name', 'like', "%{$search}%")),
-                    ))
-                    ->sortable(['representative.first_name']),
+                Stack::make([
+                    Split::make([
+                        TextColumn::make('first_name')
+                            ->label('Estudiante')
+                            ->formatStateUsing(fn ($record) => $record->first_name . ' ' . $record->last_name)
+                            ->searchable(['first_name', 'last_name'])
+                            ->sortable()
+                            ->weight('bold')
+                            ->verticalAlignment(VerticalAlignment::Center)
+                            ->grow(),
 
-                TextColumn::make('first_name')
-                    ->label('Nombre')
-                    ->searchable(),
+                        TextColumn::make('id_document')
+                            ->label('Cédula / Pasaporte')
+                            ->icon('heroicon-m-identification')
+                            ->prefix('CI: ')
+                            ->searchable()
+                            ->sortable()
+                            ->placeholder('S/I')
+                            ->verticalAlignment(VerticalAlignment::Center)
+                            ->grow(),
 
-                TextColumn::make('last_name')
-                    ->label('Apellido')
-                    ->searchable(),
+                        Stack::make([
+                            TextColumn::make('phone')
+                                ->label('Teléfono')
+                                ->icon('heroicon-m-phone')
+                                ->placeholder('Sin teléfono')
+                                ->searchable(),
 
-                TextColumn::make('id_document')
-                    ->label('Cédula / Pasaporte')
-                    ->searchable()
-                    ->placeholder('N/A'),
+                            TextColumn::make('email')
+                                ->label('Correo Electrónico')
+                                ->icon('heroicon-m-envelope')
+                                ->searchable()
+                                ->placeholder('Sin correo'),
+                        ])
+                        ->space(1)
+                        ->grow(),
 
-                TextColumn::make('email')
-                    ->label('Correo Electrónico')
-                    ->placeholder('N/A')
-                    ->searchable(),
+                        TextColumn::make('representative.first_name')
+                            ->label('Representante')
+                            ->formatStateUsing(fn ($record) => $record->representative 
+                                ? "Rep: {$record->representative->first_name} {$record->representative->last_name}" 
+                                : 'Sin Representante'
+                            )
+                            ->icon('heroicon-m-user')
+                            ->color('gray')
+                            ->badge()
+                            ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas(
+                                'representative',
+                                fn (Builder $rq) => $rq->where(fn (Builder $wq) => $wq
+                                    ->where('first_name', 'like', "%{$search}%")
+                                    ->orWhere('last_name', 'like', "%{$search}%")),
+                            ))
+                            ->sortable(['representative.first_name'])
+                            ->verticalAlignment(VerticalAlignment::Center)
+                            ->grow(),
 
-                TextColumn::make('phone')
-                    ->label('Teléfono')
-                    ->placeholder('N/A')
-                    ->searchable(),
-
-                TextColumn::make('birth_date')
-                    ->label('F. Nacimiento')
-                    ->date('d/m/Y')
-                    ->sortable(),
-
-                TextColumn::make('payment_due_day')
-                    ->label('Día de Pago')
-                    ->numeric()
-                    ->sortable(),
-
-                TextColumn::make('status')
-                    ->label('Estado')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'active' => 'success',
-                        'inactive' => 'danger',
-                        'suspended' => 'warning',
-                        default => 'gray',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'active' => 'Activo',
-                        'inactive' => 'Inactivo',
-                        'suspended' => 'Suspendido',
-                        default => $state,
-                    })
-                    ->searchable(),
-
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                        TextColumn::make('status')
+                            ->label('Estado')
+                            ->badge()
+                            ->color(fn (string $state): string => match ($state) {
+                                'active', 'Activo' => 'success',
+                                'inactive', 'Inactivo' => 'danger',
+                                'suspended', 'Suspendido' => 'warning',
+                                default => 'gray',
+                            })
+                            ->formatStateUsing(fn (string $state): string => match ($state) {
+                                'active' => 'Activo',
+                                'inactive' => 'Inactivo',
+                                'suspended' => 'Suspendido',
+                                default => $state,
+                            })
+                            ->searchable()
+                            ->verticalAlignment(VerticalAlignment::Center)
+                            ->grow(false),
+                    ])
+                    ->from('md')
+                    ->extraAttributes(['class' => 'items-center w-full pb-3']),
+                ])->space(2),
             ])
+            ->actionsPosition(RecordActionsPosition::BeforeCells)
             ->filters([
                 TrashedFilter::make()
                     ->label('Estado en Sistema')
@@ -108,14 +120,22 @@ class StudentsTable
                     ->falseLabel('Ver todos'),
             ])
             ->recordActions([
+                ViewAction::make()
+                    ->label('Ver'),
+                Action::make('academicRecordPdf')
+                    ->label('Récord PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('info')
+                    ->hidden(fn ($record): bool => $record->trashed())
+                    ->url(fn (Student $record): string => route('admin.students.academic-record', ['student' => $record->getKey()]))
+                    ->openUrlInNewTab(),
                 EditAction::make()
-                ->hidden(fn ( $record): bool => $record->trashed()),
+                    ->hidden(fn ($record): bool => $record->trashed()),
                 DeleteAction::make()
                     ->label('Desactivar'),
                 RestoreAction::make()
                     ->label('Reactivar'),
 
-                // Reenvía el correo de bienvenida con un nuevo enlace firmado (7 días)
                 Action::make('resendWelcome')
                     ->label('Reenviar Bienvenida')
                     ->icon('heroicon-o-arrow-path')
@@ -155,10 +175,6 @@ class StudentsTable
                             ->success()
                             ->send();
                     }),
-
-                /* ForceDeleteAction::make()
-                    ->label('Eliminar Definitivamente'), */
-                    
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -27,6 +27,11 @@ class CourseClassResource extends Resource
     protected static ?string $navigationLabel = 'Formacion academica';
     protected static ?string $pluralModelLabel = 'Formaciones academicas';
     protected static ?string $modelLabel = 'Formacion academica';
+
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->isStaff();
+    }
     public static function form(Schema $schema): Schema
     {
         return CourseClassForm::configure($schema);

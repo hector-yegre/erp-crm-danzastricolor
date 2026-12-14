@@ -14,6 +14,19 @@ class EditCourseClass extends EditRecord
     {
         return 'Información de la Clase';
     }
+    /**
+     * Limpia el costo adicional si la clase quedó sin "has_extra_cost":
+     * los campos ocultos del wizard no se dehydratan, así que se normaliza aquí.
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        if (($data['has_extra_cost'] ?? false) !== true) {
+            $data['extra_cost_amount'] = null;
+            $data['extra_cost_label'] = null;
+        }
+
+        return $data;
+    }
     protected function getHeaderActions(): array
     {
         return [

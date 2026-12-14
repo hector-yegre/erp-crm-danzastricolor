@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Representatives;
 use App\Filament\Resources\Representatives\Pages\CreateRepresentative;
 use App\Filament\Resources\Representatives\Pages\EditRepresentative;
 use App\Filament\Resources\Representatives\Pages\ListRepresentatives;
+use App\Filament\Resources\Representatives\RelationManagers\StudentsRelationManager;
 use App\Filament\Resources\Representatives\Schemas\RepresentativeForm;
 use App\Filament\Resources\Representatives\Tables\RepresentativesTable;
 use App\Models\Representative;
@@ -25,6 +26,11 @@ class RepresentativeResource extends Resource
     protected static ?string $recordTitleAttribute = 'id_document';
     protected static string | UnitEnum | null $navigationGroup = 'Control de estudio';
 
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->isStaff();
+    }
+
     public static function form(Schema $schema): Schema
     {
         return RepresentativeForm::configure($schema);
@@ -38,7 +44,7 @@ class RepresentativeResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            StudentsRelationManager::class,
         ];
     }
 

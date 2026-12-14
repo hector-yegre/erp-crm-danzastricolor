@@ -3,17 +3,15 @@
 namespace App\Filament\Resources\CourseClasses\Pages;
 
 use App\Filament\Resources\CourseClasses\CourseClassResource;
-use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 
 class ViewCourseClass extends ViewRecord
 {
     protected static string $resource = CourseClassResource::class;
 
+    // Se vacían las acciones para ocultar el botón "Editar" de la clase
     protected function getHeaderActions(): array
     {
-        return [
-            EditAction::make(),
-        ];
+        return [];
     }
 }

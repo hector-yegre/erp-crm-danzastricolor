@@ -2,23 +2,21 @@
 
 namespace App\Filament\Resources\Representatives\Schemas;
 
+use App\Models\Representative;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
-use App\Models\Representative;
-
-use App\Models\Re;
 class RepresentativeForm
 {
-    public static function getFormRepresentantive(bool $isWizard = false ): array
+    public static function getFormRepresentantive(bool $isWizard = false): array
     {
-
         $fields = [];
 
         if ($isWizard) {
-            
             $fields[] = Select::make('existing_representative_id')
                 ->label('¿Es un representante ya registrado?')
                 ->placeholder('Selecciona para autocompletar la información')
@@ -31,7 +29,6 @@ class RepresentativeForm
                 ->searchable()
                 ->preload()
                 ->live()
-                ->dehydrated(false)
                 ->afterStateUpdated(function ($state, Set $set) {
                     if (! $state) {
                         return;
@@ -51,8 +48,7 @@ class RepresentativeForm
                 ->columnSpanFull();
         }
 
-        
-        return array_merge($fields,[
+        return array_merge($fields, [
             TextInput::make('first_name')
                 ->label('Nombres')
                 ->required()
@@ -84,11 +80,13 @@ class RepresentativeForm
                 ->label('Correo Electrónico')
                 ->email()
                 ->nullable()
-                ->maxLength(100),
+                ->maxLength(100)
+                ->columnSpanFull(),
 
             Textarea::make('address')
                 ->label('Dirección de Habitación')
                 ->nullable()
+                ->rows(3)
                 ->maxLength(255)
                 ->columnSpanFull(),
         ]);
@@ -96,6 +94,14 @@ class RepresentativeForm
 
     public static function configure(Schema $schema): Schema
     {
-        return $schema->components(self::getFormRepresentantive());
+        return $schema
+            ->columns(1) // Fuerza al esquema contenedor a usar todo el espacio horizontal
+            ->components([
+                Section::make('Información del Representante')
+                    ->description('Gestiona la información personal y de contacto')
+                    ->schema(self::getFormRepresentantive())
+                    ->columns(2)
+                    ->columnSpanFull(), // Estira la tarjeta al 100% del contenedor en escritorio
+            ]);
     }
 }
