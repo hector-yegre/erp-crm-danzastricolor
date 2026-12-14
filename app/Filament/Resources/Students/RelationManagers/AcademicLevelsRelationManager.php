@@ -27,6 +27,15 @@ class AcademicLevelsRelationManager extends RelationManager
 
     protected static ?string $title = 'Historial Académico';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-academic-cap';
+
+    public static function getBadge(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->academicLevels()->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
     public function isReadOnly(): bool
     {
         return false;

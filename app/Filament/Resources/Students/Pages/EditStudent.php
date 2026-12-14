@@ -16,4 +16,19 @@ class EditStudent extends EditRecord
             DeleteAction::make(),
         ];
     }
+
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Información Personal';
+    }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-o-user';
+    }
 }

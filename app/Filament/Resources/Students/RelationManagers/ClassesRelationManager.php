@@ -33,6 +33,15 @@ class ClassesRelationManager extends RelationManager
 
     protected static ?string $title = 'Historial de Clases';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-book-open';
+
+    public static function getBadge(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->enrollments()->where('is_active', true)->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
     public function isReadOnly(): bool
     {
         return false;

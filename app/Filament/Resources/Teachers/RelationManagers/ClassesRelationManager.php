@@ -26,6 +26,14 @@ class ClassesRelationManager extends RelationManager
     protected static string $relationship = 'classes';
     protected static ?string $title = 'Clases del Docente';
     protected static ?string $recordTitleAttribute = 'name';
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-book-open';
+
+    public static function getBadge(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->activeClasses()->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
 
     public function isReadOnly(): bool
     {

@@ -37,6 +37,11 @@ class ViewStudent extends ViewRecord
         return 'Información Personal';
     }
 
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-o-user';
+    }
+
     // Fuerza a que el contenedor de pestañas ocupe el 100% y se alinee a la derecha/extienda
     public function getRelationManagerTabsTranslatableContentDriver(): ?array
     {

@@ -10,10 +10,21 @@ use Filament\Resources\Pages\EditRecord;
 class EditCourseClass extends EditRecord
 {
     protected static string $resource = CourseClassResource::class;
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
     public function getContentTabLabel(): ?string
     {
         return 'Información de la Clase';
     }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-o-information-circle';
+    }
+
     /**
      * Limpia el costo adicional si la clase quedó sin "has_extra_cost":
      * los campos ocultos del wizard no se dehydratan, así que se normaliza aquí.
@@ -27,15 +38,11 @@ class EditCourseClass extends EditRecord
 
         return $data;
     }
+
     protected function getHeaderActions(): array
     {
         return [
-            //ViewAction::make(),
             DeleteAction::make(),
         ];
-    }
-    public function hasCombinedRelationManagerWithForm(): bool
-    {
-        return false;
     }
 }

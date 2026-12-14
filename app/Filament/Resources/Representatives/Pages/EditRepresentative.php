@@ -11,6 +11,21 @@ class EditRepresentative extends EditRecord
 {
     protected static string $resource = RepresentativeResource::class;
 
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Información del Representante';
+    }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-o-identification';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

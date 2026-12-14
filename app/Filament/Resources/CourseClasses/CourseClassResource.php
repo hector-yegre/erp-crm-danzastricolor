@@ -50,8 +50,8 @@ class CourseClassResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
             RelationManagers\StudentsRelationManager::class,
+            RelationManagers\TeachersRelationManager::class,
         ];
     }
 

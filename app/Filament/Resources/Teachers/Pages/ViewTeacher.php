@@ -28,4 +28,9 @@ class ViewTeacher extends ViewRecord
     {
         return 'Información del Docente';
     }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-o-user';
+    }
 }

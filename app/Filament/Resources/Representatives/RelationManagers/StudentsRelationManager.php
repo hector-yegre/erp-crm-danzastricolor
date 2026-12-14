@@ -22,6 +22,15 @@ class StudentsRelationManager extends RelationManager
 
     protected static ?string $recordTitleAttribute = 'first_name';
 
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-users';
+
+    public static function getBadge(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->students()->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
     public function isReadOnly(): bool
     {
         return false;

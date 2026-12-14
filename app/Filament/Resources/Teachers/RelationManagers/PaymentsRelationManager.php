@@ -20,6 +20,14 @@ class PaymentsRelationManager extends RelationManager
 {
     protected static string $relationship = 'teacherPayments';
     protected static ?string $title = 'Pagos del Docente';
+    protected static string|\BackedEnum|null $icon = 'heroicon-o-banknotes';
+
+    public static function getBadge(\Illuminate\Database\Eloquent\Model $ownerRecord, string $pageClass): ?string
+    {
+        $count = $ownerRecord->teacherPayments()->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
 
     public function isReadOnly(): bool
     {
