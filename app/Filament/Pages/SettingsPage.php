@@ -6,16 +6,18 @@ use App\Models\Settings;
 use App\Suport\Roles;
 use BackedEnum;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Concerns\InteractsWithSchemas;
-use Filament\Schemas\Contracts\HasSchemas;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Filament\Panel;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
 class SettingsPage extends Page implements HasSchemas
@@ -67,9 +69,21 @@ class SettingsPage extends Page implements HasSchemas
         return $schema
             ->schema([
                 Section::make('Datos de la Academia')
-                    ->description('Información pública de contacto de la escuela')
+                    ->description('Información pública de contacto e identidad visual de la escuela')
                     ->icon('heroicon-o-building-office-2')
                     ->schema([
+                        FileUpload::make('school_logo')
+                            ->label('Logo de la Academia')
+                            ->image()
+                            ->imageEditor()
+                            ->disk('public')
+                            ->directory('school-logo')
+                            ->visibility('public')
+                            ->maxSize(2048)
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->helperText('Se mostrará automáticamente en los paneles (/admin, /tbprofesor, /portal), correos y reportes PDF. Si lo dejas vacío se usa el logo por defecto (máx. 2 MB).')
+                            ->nullable()
+                            ->columnSpanFull(),
                         TextInput::make('school_name')
                             ->label('Nombre de la Academia')
                             ->required()
@@ -171,12 +185,18 @@ class SettingsPage extends Page implements HasSchemas
     public function save(): void
     {
         $data = $this->form->getState();
+        $oldLogo = Settings::instance()->school_logo;
 
         DB::transaction(function () use ($data): void {
             $settings = Settings::instance();
             $settings->fill($data);
             $settings->save();
         });
+
+        $newLogo = $data['school_logo'] ?? null;
+        if (filled($oldLogo) && $oldLogo !== $newLogo && Storage::disk('public')->exists($oldLogo)) {
+            Storage::disk('public')->delete($oldLogo);
+        }
 
         Notification::make()
             ->title('Configuración guardada')

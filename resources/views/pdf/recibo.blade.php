@@ -14,7 +14,10 @@
 </head>
 <body>
     <div class="header">
-        <h2>DANZAS TRICOLOR</h2>
+        @if ($logoPath = \App\Models\Settings::logoFilePath())
+            <img src="{{ $logoPath }}" alt="Logo" style="height: 50px; margin-bottom: 6px;">
+        @endif
+        <h2>{{ mb_strtoupper(\App\Models\Settings::schoolName('DANZAS TRICOLOR')) }}</h2>
         <p>Comprobante de Pago / Inscripción</p>
     </div>
 

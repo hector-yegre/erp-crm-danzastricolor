@@ -32,9 +32,9 @@ class PortalPanelProvider extends PanelProvider
             ->id('portal')
             ->path('portal')
             ->login()
-            ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
+            ->brandLogo(fn (): string => \App\Models\Settings::logoUrl())
             ->brandLogoHeight('2rem')
-            ->brandName('Danzas Tricolor · Familias')
+            ->brandName(fn (): string => \App\Models\Settings::schoolName('Danzas Tricolor').' · Familias')
             ->renderHook(
                 PanelsRenderHook::HEAD_START,
                 fn (): string => Blade::render('

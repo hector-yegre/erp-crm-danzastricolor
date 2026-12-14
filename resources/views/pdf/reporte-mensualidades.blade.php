@@ -27,8 +27,10 @@
 </head>
 <body>
     <div class="header">
-        <img src="{{ public_path('images/logos_escuela/tricolor_fondo_blanco.jpeg') }}" alt="Logo">
-        <h1>ESCUELA INTEGRAL DANZAS TRICOLOR</h1>
+        @if ($logoPath = \App\Models\Settings::logoFilePath())
+            <img src="{{ $logoPath }}" alt="Logo">
+        @endif
+        <h1>{{ mb_strtoupper(\App\Models\Settings::schoolName()) }}</h1>
         <p>Reporte de mensualidades</p>
     </div>
 

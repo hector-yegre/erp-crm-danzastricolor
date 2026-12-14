@@ -35,8 +35,8 @@
 </head>
 <body>
     <div class="header">
-        @if (file_exists(public_path('images/logos_escuela/tricolor_fondo_blanco.jpeg')))
-            <img src="{{ public_path('images/logos_escuela/tricolor_fondo_blanco.jpeg') }}" alt="Logo">
+        @if ($logoPath = \App\Models\Settings::logoFilePath())
+            <img src="{{ $logoPath }}" alt="Logo">
         @endif
         <h1>{{ $settings->school_name ?: 'ESCUELA INTEGRAL DANZAS TRICOLOR' }}</h1>
         <p>Récord Académico Oficial del Estudiante</p>

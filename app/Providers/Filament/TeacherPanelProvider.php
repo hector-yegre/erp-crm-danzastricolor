@@ -33,9 +33,9 @@ class TeacherPanelProvider extends PanelProvider
             ->id('tbprofesor')
             ->path('tbprofesor')
             ->login()
-            ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
+            ->brandLogo(fn (): string => \App\Models\Settings::logoUrl())
             ->brandLogoHeight('2rem')
-            ->brandName('Danzas Tricolor · Docentes')
+            ->brandName(fn (): string => \App\Models\Settings::schoolName('Danzas Tricolor').' · Docentes')
             ->renderHook(
                 PanelsRenderHook::HEAD_START,
                 fn (): string => Blade::render('

@@ -107,7 +107,10 @@
 <body>
 
     <div class="header">
-        <h1>ACADEMIA DANZAS TRICOLOR</h1>
+        @if ($logoPath = \App\Models\Settings::logoFilePath())
+            <img src="{{ $logoPath }}" alt="Logo" style="height: 55px; margin-bottom: 6px;">
+        @endif
+        <h1>{{ mb_strtoupper(\App\Models\Settings::schoolName('ACADEMIA DANZAS TRICOLOR')) }}</h1>
         <p>Formación Artística Integral • Sistema de Gestión Académica</p>
     </div>
 

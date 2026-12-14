@@ -31,9 +31,9 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            ->brandLogo('/images/logos_escuela/tricolor_fondo_blanco.jpeg')
+            ->brandLogo(fn (): string => \App\Models\Settings::logoUrl())
             ->brandLogoHeight('2.5rem')
-            ->brandName('Escuela integral danzas tricolor')
+            ->brandName(fn (): string => \App\Models\Settings::schoolName())
             ->spa()
             ->colors([
                 'primary' => Color::Indigo,

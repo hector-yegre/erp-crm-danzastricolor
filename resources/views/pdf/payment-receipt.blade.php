@@ -24,7 +24,9 @@
 </head>
 <body>
     <div class="header">
-        <img src="{{ public_path('images/logos_escuela/tricolor_fondo_blanco.jpeg') }}" alt="Logo">
+        @if ($logoPath = \App\Models\Settings::logoFilePath())
+            <img src="{{ $logoPath }}" alt="Logo">
+        @endif
         <h1>ESCUELA INTEGRAL DANZAS TRICOLOR</h1>
         <p>Recibo oficial de pago</p>
         <div class="recibo-num">
