@@ -143,12 +143,12 @@ class TeachersRelationManager extends RelationManager
             ->filters([
                 Filter::make('solo_vigentes')
                     ->label('Vigentes')
-                    ->query(fn (Builder $query): Builder => $query->wherePivot('is_active', true))
+                    ->query(fn (Builder $query): Builder => $query->where('course_class_teachers.is_active', true))
                     ->default(),
 
                 Filter::make('solo_historial')
                     ->label('Historial (retirados)')
-                    ->query(fn (Builder $query): Builder => $query->wherePivot('is_active', false)),
+                    ->query(fn (Builder $query): Builder => $query->where('course_class_teachers.is_active', false)),
             ])
             ->headerActions([
                 Action::make('assignTeacher')

@@ -26,9 +26,13 @@ class MyClassesWidget extends TableWidget
         return $table
             ->heading('Mis clases asignadas')
             ->query(fn (): Builder => CourseClass::query()
-                ->whereHas('teachers', fn (Builder $q) => $q->whereKey($teacherId)->wherePivot('is_active', true))
-                ->with(['teachers' => fn ($q) => $q->whereKey($teacherId)->wherePivot('is_active', true)])
-                ->withCount(['students' => fn ($q) => $q->wherePivot('is_active', true)])
+                ->whereHas('teachers', fn (Builder $q) => $q
+                    ->where('teachers.id', $teacherId)
+                    ->where('course_class_teachers.is_active', true))
+                ->with(['teachers' => fn ($q) => $q
+                    ->where('teachers.id', $teacherId)
+                    ->where('course_class_teachers.is_active', true)])
+                ->withCount(['students' => fn (Builder $q) => $q->where('course_class_students.is_active', true)])
                 ->orderByDesc('course_classes.updated_at'))
             ->columns([
                 TextColumn::make('name')

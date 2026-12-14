@@ -101,3 +101,73 @@ test('todos los formularios y vistas con relaciones muestran submenú de pestañ
         ->assertSee('Información del Representante')
         ->assertSee('Estudiantes vinculados');
 });
+
+test('una clase asignada a un docente aparece visible en Clases del Docente, Docentes Asignados y /tbprofesor', function () {
+    $admin = User::create([
+        'name' => 'Admin',
+        'email' => 'admin_tclass@test.com',
+        'password' => 'secret123',
+        'role' => 'admin',
+        'is_active' => true,
+    ]);
+
+    $teacher = Teacher::create([
+        'first_name' => 'Hector',
+        'last_name' => 'Yegre',
+        'email' => 'hector_tclass@test.com',
+        'is_active' => true,
+    ]);
+
+    $teacherUser = User::create([
+        'name' => 'Hector Yegre',
+        'email' => $teacher->email,
+        'password' => 'secret123',
+        'role' => 'teacher',
+        'is_active' => true,
+        'teacher_id' => $teacher->id,
+    ]);
+
+    $class = CourseClass::create([
+        'name' => 'Salsa Casino',
+        'type' => 'recurrent',
+        'capacity' => 20,
+        'is_active' => true,
+    ]);
+
+    $teacher->classes()->attach($class->id, [
+        'role' => 'main',
+        'is_active' => true,
+        'assigned_at' => now()->toDateString(),
+        'finished_at' => null,
+    ]);
+
+    // 1. En /tbprofesor el widget MyClassesWidget lista la clase asignada (sin wherePivot roto)
+    $this->actingAs($teacherUser);
+    $this->get('/tbprofesor')->assertOk();
+    \Livewire\Livewire::test(\App\Filament\Teachers\Widgets\MyClassesWidget::class)
+        ->assertCanSeeTableRecords([$class])
+        ->assertSee('Salsa Casino');
+
+    // 2. En Clases del Docente (Teacher -> ClassesRelationManager) se lista la clase vigente
+    $this->actingAs($admin);
+    \Livewire\Livewire::test(
+        \App\Filament\Resources\Teachers\RelationManagers\ClassesRelationManager::class,
+        [
+            'ownerRecord' => $teacher,
+            'pageClass' => \App\Filament\Resources\Teachers\Pages\ViewTeacher::class,
+        ],
+    )
+        ->assertCanSeeTableRecords([$class])
+        ->assertSee('Salsa Casino');
+
+    // 3. En Docentes Asignados (CourseClass -> TeachersRelationManager) se lista el docente vigente
+    \Livewire\Livewire::test(
+        \App\Filament\Resources\CourseClasses\RelationManagers\TeachersRelationManager::class,
+        [
+            'ownerRecord' => $class,
+            'pageClass' => \App\Filament\Resources\CourseClasses\Pages\ViewCourseClass::class,
+        ],
+    )
+        ->assertCanSeeTableRecords([$teacher])
+        ->assertSee('Hector Yegre');
+});
