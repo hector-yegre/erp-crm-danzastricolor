@@ -8,6 +8,7 @@ use App\Models\Student;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
@@ -152,6 +153,81 @@ class StudentForm
                 ->description('Datos de contacto y recaudos')
                 ->icon('heroicon-o-identification')
                 ->schema($contactFields)
+                ->columns(['sm' => 1, 'md' => 2])
+                ->columnSpanFull(),
+
+            // 2B. PERFIL ESCOLAR (MENORES) O LABORAL / ESTUDIOS (ADULTOS)
+            Section::make(fn ($get): string => (bool) $get('is_adult')
+                ? 'Información Laboral y Estudios (Mayor de Edad)'
+                : 'Información Escolar (Menor de Edad)')
+                ->description(fn ($get): string => (bool) $get('is_adult')
+                    ? 'Ocupación, dirección laboral y carrera universitaria (si estudia)'
+                    : 'Completa estos datos únicamente si el niño o niña estudia actualmente')
+                ->icon('heroicon-o-academic-cap')
+                ->schema([
+                    TextInput::make('occupation')
+                        ->label('Ocupación')
+                        ->placeholder('Ej: Ingeniero, Comerciante, Freelancer...')
+                        ->maxLength(120)
+                        ->visible(fn ($get): bool => (bool) $get('is_adult'))
+                        ->required(fn ($get): bool => (bool) $get('is_adult'))
+                        ->nullable(),
+
+                    Textarea::make('work_address')
+                        ->label('Dirección de Trabajo')
+                        ->placeholder('Empresa o dirección laboral (opcional)')
+                        ->rows(2)
+                        ->maxLength(255)
+                        ->visible(fn ($get): bool => (bool) $get('is_adult'))
+                        ->nullable(),
+
+                    Toggle::make('is_studying')
+                        ->label(fn ($get): string => (bool) $get('is_adult')
+                            ? '¿Estudia actualmente?'
+                            : '¿El niño o niña estudia actualmente?')
+                        ->live()
+                        ->default(false)
+                        ->columnSpanFull(),
+
+                    TextInput::make('school_level')
+                        ->label('Nivel Académico / Grado Escolar')
+                        ->placeholder('Ej: Preescolar, 4to Grado, 2do Año...')
+                        ->maxLength(100)
+                        ->visible(fn ($get): bool => ! (bool) $get('is_adult') && (bool) $get('is_studying'))
+                        ->required(fn ($get): bool => ! (bool) $get('is_adult') && (bool) $get('is_studying'))
+                        ->nullable(),
+
+                    TextInput::make('career')
+                        ->label('Carrera que Estudia')
+                        ->placeholder('Ej: Administración, Medicina, Ingeniería...')
+                        ->maxLength(150)
+                        ->visible(fn ($get): bool => (bool) $get('is_adult') && (bool) $get('is_studying'))
+                        ->required(fn ($get): bool => (bool) $get('is_adult') && (bool) $get('is_studying'))
+                        ->nullable(),
+
+                    TextInput::make('institution_name')
+                        ->label(fn ($get): string => (bool) $get('is_adult')
+                            ? 'Universidad / Institución (opcional)'
+                            : 'Nombre de la Institución Educativa')
+                        ->placeholder(fn ($get): string => (bool) $get('is_adult')
+                            ? 'Ej: UCV, UDO, IUT...'
+                            : 'Ej: U.E. Colegio San José')
+                        ->maxLength(150)
+                        ->visible(fn ($get): bool => (bool) $get('is_studying'))
+                        ->required(fn ($get): bool => ! (bool) $get('is_adult') && (bool) $get('is_studying'))
+                        ->nullable(),
+
+                    Textarea::make('institution_address')
+                        ->label(fn ($get): string => (bool) $get('is_adult')
+                            ? 'Dirección de la Institución (opcional)'
+                            : 'Dirección de la Institución Educativa')
+                        ->rows(2)
+                        ->maxLength(255)
+                        ->visible(fn ($get): bool => (bool) $get('is_studying'))
+                        ->required(fn ($get): bool => ! (bool) $get('is_adult') && (bool) $get('is_studying'))
+                        ->nullable()
+                        ->columnSpanFull(),
+                ])
                 ->columns(['sm' => 1, 'md' => 2])
                 ->columnSpanFull(),
 

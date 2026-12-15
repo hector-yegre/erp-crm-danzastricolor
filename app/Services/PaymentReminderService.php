@@ -226,20 +226,39 @@ class PaymentReminderService
         }
 
         $notification = new FeeStatusNotification($fee, $type);
-        $targetUser = $student->notificationUser();
+        $targetUsers = $student->notificationUsers()->filter(fn ($u) => filled($u->email));
+
+        if ($targetUsers->isNotEmpty()) {
+            $sentAny = false;
+            $hadError = false;
+
+            foreach ($targetUsers as $targetUser) {
+                try {
+                    $targetUser->notify($notification);
+                    $sentAny = true;
+                } catch (\Throwable $e) {
+                    $hadError = true;
+                    report($e);
+                }
+            }
+
+            if ($sentAny) {
+                StudentFee::withoutTimestamps(fn () => $fee->update(['last_reminder_sent_at' => now()]));
+
+                return true;
+            }
+
+            return $hadError ? null : false;
+        }
+
+        $email = $student->getNotificationEmail();
+
+        if (! $email) {
+            return false;
+        }
 
         try {
-            if ($targetUser && $targetUser->email) {
-                $targetUser->notify($notification);
-            } else {
-                $email = $student->getNotificationEmail();
-
-                if (! $email) {
-                    return false;
-                }
-
-                Notification::route('mail', $email)->notify($notification);
-            }
+            Notification::route('mail', $email)->notify($notification);
         } catch (\Throwable $e) {
             report($e);
 

@@ -38,7 +38,7 @@ class AcademicRecordService
      */
     public static function build(Student $student): array
     {
-        $student->loadMissing(['representative', 'user']);
+        $student->loadMissing(['representative', 'representatives', 'user']);
 
         $levelRows = DB::table('academic_student as as_piv')
             ->join('academic_levels as al', 'al.id', '=', 'as_piv.academic_level_id')

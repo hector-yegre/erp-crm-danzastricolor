@@ -28,6 +28,13 @@ class Student extends Model
         'monthly_amount',
         'status',
         'is_adult',
+        'is_studying',
+        'school_level',
+        'institution_name',
+        'institution_address',
+        'occupation',
+        'work_address',
+        'career',
         'registration_date',
         'docs_submitted',
     ];
@@ -36,6 +43,7 @@ class Student extends Model
         'birth_date' => 'date',
         'registration_date' => 'date',
         'is_adult' => 'boolean',
+        'is_studying' => 'boolean',
         'docs_submitted' => 'array',
         'monthly_amount' => 'float',
     ];
@@ -57,6 +65,24 @@ class Student extends Model
     public function representative(): BelongsTo
     {
         return $this->belongsTo(Representative::class);
+    }
+
+    /**
+     * Todos los representantes vinculados a este estudiante (N:M).
+     */
+    public function representatives(): BelongsToMany
+    {
+        return $this->belongsToMany(Representative::class, 'representative_student', 'student_id', 'representative_id')
+            ->withPivot(['id', 'relationship', 'is_primary', 'portal_authorized'])
+            ->withTimestamps();
+    }
+
+    /**
+     * Solo los representantes con acceso autorizado al portal (/portal).
+     */
+    public function authorizedRepresentatives(): BelongsToMany
+    {
+        return $this->representatives()->wherePivot('portal_authorized', true);
     }
 
     public function user(): BelongsTo
@@ -128,37 +154,66 @@ class Student extends Model
     }
 
     /**
-     * Cuenta del portal que recibe las notificaciones de este estudiante.
-     * Regla única de destino: si el estudiante es mayor de edad es su propio
-     * representante (usa su propia cuenta); si es menor, la del representante.
-     * Preferencia: estudiante > representante, para no perder un aviso si una de
-     * las fichas carece de cuenta (ej: adultos antiguos sin usuario creado).
+     * Todas las cuentas del portal que deben recibir notificaciones de este estudiante.
+     * - Mayor de edad: su propia cuenta.
+     * - Menor de edad: todas las cuentas de representantes con `portal_authorized = true`
+     *   (con fallback a `representative->user` para compatibilidad).
+     *
+     * @return \Illuminate\Support\Collection<int, User>
      */
-    public function notificationUser(): ?User
+    public function notificationUsers(): \Illuminate\Support\Collection
     {
-        return $this->user ?? $this->representative?->user;
+        if ($this->is_adult) {
+            return collect([$this->user])->filter()->unique('id')->values();
+        }
+
+        $users = $this->authorizedRepresentatives()
+            ->with('user')
+            ->get()
+            ->sortByDesc(fn (Representative $r): int => (int) ($r->pivot->is_primary ?? 0))
+            ->pluck('user')
+            ->filter();
+
+        if ($users->isEmpty()) {
+            $fallback = $this->user ?? $this->representative?->user;
+            if ($fallback) {
+                $users = collect([$fallback]);
+            }
+        }
+
+        return $users->unique('id')->values();
     }
 
     /**
-     * Envía una notificación al destinatario de este estudiante (correo + campana).
-     * Si no hay cuenta asociada en el portal, intenta el correo directo; si
-     * tampoco hay correo, no hace nada (nunca bloquea la operación).
+     * Cuenta principal del portal que recibe notificaciones de este estudiante.
+     */
+    public function notificationUser(): ?User
+    {
+        return $this->notificationUsers()->first();
+    }
+
+    /**
+     * Envía una notificación a todos los destinatarios autorizados de este
+     * estudiante (correo + campana). Si no hay cuentas asociadas, intenta
+     * correo directo al email disponible; nunca bloquea la operación.
      *
      * @param  array<string, mixed>  $data
      */
     public function notifyUser(string $type, array $data = []): void
     {
         $notification = new StudentClassNotification($type, $this, $data);
-        $recipient = $this->notificationUser();
+        $recipients = $this->notificationUsers()->filter(fn (User $u): bool => filled($u->email));
 
-        if ($recipient?->email) {
-            try {
-                $recipient->notify($notification);
-
-                return;
-            } catch (\Throwable $e) {
-                report($e);
+        if ($recipients->isNotEmpty()) {
+            foreach ($recipients as $recipient) {
+                try {
+                    $recipient->notify($notification);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             }
+
+            return;
         }
 
         // Sin cuenta: correo directo al email del destino si existe.

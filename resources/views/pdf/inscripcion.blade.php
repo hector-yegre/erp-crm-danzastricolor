@@ -144,6 +144,25 @@
                 <td class="label">Estatus Académico:</td>
                 <td><span style="color: #059669; font-weight: bold;">ACTIVO</span></td>
             </tr>
+            @if (! $student->is_adult && $student->is_studying)
+                <tr>
+                    <td class="label">Información Escolar:</td>
+                    <td>{{ $student->school_level ?: '—' }} · {{ $student->institution_name ?: '—' }}@if ($student->institution_address) ({{ $student->institution_address }})@endif</td>
+                </tr>
+            @elseif ($student->is_adult)
+                @if ($student->occupation)
+                    <tr>
+                        <td class="label">Ocupación:</td>
+                        <td>{{ $student->occupation }}@if ($student->work_address) · {{ $student->work_address }}@endif</td>
+                    </tr>
+                @endif
+                @if ($student->is_studying)
+                    <tr>
+                        <td class="label">Estudios Actuales:</td>
+                        <td>{{ $student->career ?: '—' }}@if ($student->institution_name) · {{ $student->institution_name }}@endif</td>
+                    </tr>
+                @endif
+            @endif
         </table>
     </div>
 

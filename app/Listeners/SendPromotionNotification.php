@@ -25,15 +25,14 @@ class SendPromotionNotification
             return; // El estudiante o nivel fueron eliminados: nada que notificar.
         }
 
-        $recipient = $student->notificationUser();
+        $recipients = $student->notificationUsers()->filter(fn ($u) => filled($u->email));
 
-        if (! $recipient?->email) {
+        if ($recipients->isEmpty()) {
             return; // Sin cuenta asociada todavía (flujo de invitación manual).
         }
 
-        try {
-            $recipient->notify( new class($student, $level ) extends BaseNotification
-            {
+        $notification = new class($student, $level) extends BaseNotification
+        {
             public function __construct(
                 private Student $student,
                 private AcademicLevel $level,
@@ -42,8 +41,8 @@ class SendPromotionNotification
             /** @return array<int, string> */
             public function via(object $notifiable): array
             {
-                // Correo + campana del portal (databaseNotifications).
-                return ['mail', 'database'];
+                // Campana primero + correo.
+                return ['database', 'mail'];
             }
 
             /** @return array<string, mixed> */
@@ -79,11 +78,14 @@ class SendPromotionNotification
                     ->action('Ir al portal', url('/portal'))
                     ->salutation('Escuela Integral Danzas Tricolor');
             }
-        });
-        } catch (\Throwable $e) {
-            // Nunca debe bloquear la asignación de nivel si falla el canal de
-            // notificación (SMTP caído, etc). Se registra y se continúa.
-            report($e);
+        };
+
+        foreach ($recipients as $recipient) {
+            try {
+                $recipient->notify($notification);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
     }
 }

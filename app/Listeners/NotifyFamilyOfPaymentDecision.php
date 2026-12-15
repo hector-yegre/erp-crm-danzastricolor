@@ -20,22 +20,26 @@ class NotifyFamilyOfPaymentDecision
             return;
         }
 
-        $recipient = $event->payment->student?->notificationUser();
+        $recipients = $event->payment->student?->notificationUsers()->filter(fn ($u) => filled($u->email));
 
-        if (! $recipient?->email) {
+        if (! $recipients || $recipients->isEmpty()) {
             return; // Sin cuenta asociada todavía.
         }
 
-        try {
-            $recipient->notify(new PaymentStatusNotification(
-                payment: $event->payment,
-                status: $event->to,
-                reason: $event->to === 'rejected' ? $event->payment->rejection_reason : null,
-            ));
-        } catch (\Throwable $e) {
-            // Un fallo de transporte SMTP nunca debe abortar ni revertir la transacción
-            // de inscripción o de aprobación/rechazo de un pago.
-            report($e);
+        $notification = new PaymentStatusNotification(
+            payment: $event->payment,
+            status: $event->to,
+            reason: $event->to === 'rejected' ? $event->payment->rejection_reason : null,
+        );
+
+        foreach ($recipients as $recipient) {
+            try {
+                $recipient->notify($notification);
+            } catch (\Throwable $e) {
+                // Un fallo de transporte SMTP nunca debe abortar ni revertir la transacción
+                // de inscripción o de aprobación/rechazo de un pago.
+                report($e);
+            }
         }
     }
 }

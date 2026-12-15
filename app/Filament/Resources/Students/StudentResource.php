@@ -8,6 +8,7 @@ use App\Filament\Resources\Students\Pages\ListStudents;
 use App\Filament\Resources\Students\Pages\ViewStudent;
 use App\Filament\Resources\Students\RelationManagers\AcademicLevelsRelationManager;
 use App\Filament\Resources\Students\RelationManagers\ClassesRelationManager;
+use App\Filament\Resources\Students\RelationManagers\RepresentativesRelationManager;
 use App\Filament\Resources\Students\Schemas\StudentForm;
 use App\Filament\Resources\Students\Tables\StudentsTable;
 use App\Models\Student;
@@ -98,11 +99,58 @@ class StudentResource extends Resource
                             ->label('Teléfono de Contacto')
                             ->placeholder('Sin teléfono'),
                         TextEntry::make('representative.first_name')
-                            ->label('Representante Legal')
-                            ->formatStateUsing(fn ($record) => $record->representative 
-                                ? "{$record->representative->first_name} {$record->representative->last_name} (C.I: {$record->representative->id_document})" 
-                                : 'No aplica'
-                            ),
+                            ->label('Representante(s) Legal(es)')
+                            ->formatStateUsing(function (Student $record): string {
+                                $reps = $record->representatives()->get();
+                                if ($reps->isEmpty()) {
+                                    return $record->representative
+                                        ? "{$record->representative->full_name} (C.I: {$record->representative->id_document})"
+                                        : 'No aplica (Mayor de edad)';
+                                }
+
+                                return $reps->map(function ($rep): string {
+                                    $rel = $rep->pivot->relationship ? " · {$rep->pivot->relationship}" : '';
+                                    $portal = $rep->pivot->portal_authorized ? ' [Portal]' : '';
+
+                                    return "{$rep->full_name}{$rel} (CI: {$rep->id_document}){$portal}";
+                                })->implode(' | ');
+                            }),
+                    ])
+                    ->columns(['default' => 1, 'sm' => 3]),
+
+                Section::make('Perfil Escolar / Laboral')
+                    ->icon('heroicon-o-academic-cap')
+                    ->columnSpanFull()
+                    ->schema([
+                        TextEntry::make('occupation')
+                            ->label('Ocupación')
+                            ->visible(fn (Student $record): bool => (bool) $record->is_adult)
+                            ->placeholder('No registrada'),
+                        TextEntry::make('work_address')
+                            ->label('Dirección de Trabajo')
+                            ->visible(fn (Student $record): bool => (bool) $record->is_adult)
+                            ->placeholder('No registrada'),
+                        TextEntry::make('is_studying')
+                            ->label('¿Estudia actualmente?')
+                            ->badge()
+                            ->color(fn (?bool $state): string => $state ? 'success' : 'gray')
+                            ->formatStateUsing(fn (?bool $state): string => $state ? 'Sí' : 'No'),
+                        TextEntry::make('school_level')
+                            ->label('Nivel / Grado Escolar')
+                            ->visible(fn (Student $record): bool => ! (bool) $record->is_adult && (bool) $record->is_studying)
+                            ->placeholder('—'),
+                        TextEntry::make('career')
+                            ->label('Carrera que Estudia')
+                            ->visible(fn (Student $record): bool => (bool) $record->is_adult && (bool) $record->is_studying)
+                            ->placeholder('—'),
+                        TextEntry::make('institution_name')
+                            ->label('Institución Educativa')
+                            ->visible(fn (Student $record): bool => (bool) $record->is_studying)
+                            ->placeholder('—'),
+                        TextEntry::make('institution_address')
+                            ->label('Dirección de la Institución')
+                            ->visible(fn (Student $record): bool => (bool) $record->is_studying)
+                            ->placeholder('—'),
                     ])
                     ->columns(['default' => 1, 'sm' => 3]),
 
@@ -157,6 +205,7 @@ class StudentResource extends Resource
     public static function getRelations(): array
     {
         return [
+            RepresentativesRelationManager::class,
             AcademicLevelsRelationManager::class,
             ClassesRelationManager::class,
         ];

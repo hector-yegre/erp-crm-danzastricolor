@@ -41,7 +41,10 @@ class RepresentativesTable
                         TextColumn::make('phone')
                             ->label('Teléfono')
                             ->icon('heroicon-m-phone')
-                            ->searchable(),
+                            ->formatStateUsing(fn ($state, $record): string => $record->secondary_phone
+                                ? "{$state} / {$record->secondary_phone}"
+                                : (string) $state)
+                            ->searchable(['phone', 'secondary_phone']),
 
                         TextColumn::make('email')
                             ->label('Correo Electrónico')

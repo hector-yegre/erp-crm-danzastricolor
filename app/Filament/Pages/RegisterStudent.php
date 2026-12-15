@@ -9,7 +9,6 @@ use App\Filament\Resources\Students\StudentResource;
 use App\Models\AcademicLevel;
 use App\Models\CourseClass;
 use App\Models\Payment;
-use App\Models\Representative;
 use App\Models\Settings;
 use App\Models\Student;
 use App\Models\StudentFee;
@@ -18,6 +17,7 @@ use App\Notifications\StudentAssignedNotification;
 use App\Notifications\StudentRegisteredNotification;
 use App\Services\StudentEnrollmentService;
 use App\Services\StudentFeesService;
+use App\Services\StudentRepresentativeService;
 use BackedEnum;
 use Carbon\Carbon;
 use DomainException;
@@ -28,7 +28,6 @@ use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
-// recursos de formularios
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -61,27 +60,27 @@ class RegisterStudent extends Page implements HasSchemas
 
     public function mount(): void
     {
-
         $this->form->fill([
             'student' => [
                 'registration_date' => now()->format('Y-m-d'),
                 'is_adult' => false,
                 'has_id_document' => false,
+                'is_studying' => false,
+            ],
+            'representatives' => [
+                'items' => [
+                    [
+                        'is_primary' => true,
+                        'portal_authorized' => true,
+                    ],
+                ],
             ],
             'payment' => [
                 'currency' => 'VES',
-                'exchange_rate' => \App\Models\Settings::instance()->default_exchange_rate,
+                'exchange_rate' => Settings::instance()->default_exchange_rate,
                 'payment_status' => 'approved',
             ],
         ]);
-        /*   $this->form->fill([
-              'registration_date' => now()->format('Y-m-d'),
-              'currency' => 'VES',
-              'exchange_rate' => 1.0000,
-              'payment_status' => 'approved',
-              'is_adult' => false,
-              'has_id_document' => false,
-          ]); */
     }
 
     public function form(Schema $schema): Schema
@@ -89,38 +88,37 @@ class RegisterStudent extends Page implements HasSchemas
         return $schema
             ->schema([
                 Wizard::make([
-
                     // PASO 1: ESTUDIANTE
                     Wizard\Step::make('Estudiante')
-                        ->description('Información básica del estudiante')
+                        ->description('Información personal, escolar o laboral del estudiante')
                         ->icon('heroicon-o-user')
                         ->schema(StudentForm::getFormStudent(isWizard: true))
                         ->statePath('student')
                         ->columns(2),
 
-                    // PASO 2 REGISTRO DE REPRESENTANTE
-                    Wizard\Step::make('Representante')
-                        ->description('Información del Representante legal')
-                        ->icon('heroicon-o-user')
-                        ->schema(RepresentativeForm::getFormRepresentantive(isWizard: true))
-                        ->statePath('representative')
-                        ->columns(2)
-                        ->visible(fn ($get) => ! $get('student.is_adult')),
+                    // PASO 2: REPRESENTANTE(S) — solo menores
+                    Wizard\Step::make('Representante(s)')
+                        ->description('Asocia uno o más representantes y define quién tiene acceso al portal')
+                        ->icon('heroicon-o-users')
+                        ->schema(RepresentativeForm::getWizardRepeaterSchema())
+                        ->statePath('representatives')
+                        ->columns(1)
+                        ->visible(fn ($get): bool => ! (bool) $get('student.is_adult')),
 
                     // PASO 3: PAGO DE INSCRIPCIÓN
-                    Wizard\Step::make('Proceso de pagos de inscripcion')
-                        ->description('Ralizar pago de inscripcion ')
-                        ->icon('heroicon-o-user')
+                    Wizard\Step::make('Proceso de pagos de inscripción')
+                        ->description('Registrar pago inicial de inscripción')
+                        ->icon('heroicon-o-banknotes')
                         ->schema(PaymentForm::getFormPayment(isWizard: true))
                         ->statePath('payment')
                         ->columns(2),
                 ])
-                ->submitAction(
-                    Action::make('register')
-                        ->label('Completar Inscripción')
-                        ->color('primary')
-                        ->action('register')
-                    )
+                    ->submitAction(
+                        Action::make('register')
+                            ->label('Completar Inscripción')
+                            ->color('primary')
+                            ->action('register')
+                    ),
             ])->statePath('data');
     }
 
@@ -130,20 +128,13 @@ class RegisterStudent extends Page implements HasSchemas
 
         // 1. Desestructurar los grupos según las statePath del Wizard
         $studentData = $data['student'] ?? [];
-        $representantiveData = $data['representative'] ?? []; // Corregido: 'representative' sin 'n' extra
+        $repItems = array_values($data['representatives']['items'] ?? []);
         $paymentData = $data['payment'] ?? [];
 
         $isAdult = (bool) ($studentData['is_adult'] ?? false);
+        $isStudying = (bool) ($studentData['is_studying'] ?? false);
 
-        // El representante se resuelve en el paso 2 del wizard
-        // (existing_representative_id) o, por compatibilidad, en los datos
-        // del estudiante fuera del wizard.
-        $repId = (int) ($representantiveData['existing_representative_id']
-            ?? $studentData['existing_representative_id']
-            ?? 0);
-
-        // 2. Parámetros de inscripción: el formulario manda; si el campo quedó
-        // vacío se toma la Configuración; si tampoco hay configuración, error.
+        // 2. Validar parámetros de inscripción (formulario > Configuración)
         $settings = Settings::instance();
         $dueDayInput = (int) ($studentData['payment_due_day'] ?? 0);
         $monthlyInput = (float) ($studentData['monthly_amount'] ?? 0);
@@ -158,6 +149,37 @@ class RegisterStudent extends Page implements HasSchemas
             $paramErrors['data.student.monthly_amount'] = 'No se encontraron parámetros de configuración de «mensualidad». Completa el campo o define el valor por defecto en Configuración.';
         }
 
+        if (! $isAdult) {
+            if ($repItems === []) {
+                $paramErrors['data.representatives.items'] = 'Debes registrar o seleccionar al menos un representante legal para un estudiante menor de edad.';
+            } else {
+                // Evitar duplicados por cédula o ID dentro del mismo Repeater
+                $seenDocs = [];
+                $seenIds = [];
+                foreach ($repItems as $idx => $item) {
+                    $existingId = (int) ($item['existing_representative_id'] ?? 0);
+                    $doc = mb_strtolower(trim((string) ($item['id_document'] ?? '')));
+
+                    if ($existingId > 0) {
+                        if (in_array($existingId, $seenIds, true)) {
+                            $paramErrors['data.representatives.items'] = 'Seleccionaste al mismo representante más de una vez.';
+                        }
+                        $seenIds[] = $existingId;
+                    }
+                    if ($doc !== '') {
+                        if (in_array($doc, $seenDocs, true)) {
+                            $paramErrors['data.representatives.items'] = "La cédula {$item['id_document']} está repetida entre los representantes agregados.";
+                        }
+                        $seenDocs[] = $doc;
+                    }
+
+                    if ((bool) ($item['portal_authorized'] ?? false) && blank($item['email'] ?? null)) {
+                        $paramErrors['data.representatives.items'] = 'Todo representante con acceso autorizado al portal debe tener un correo electrónico.';
+                    }
+                }
+            }
+        }
+
         if ($paramErrors !== []) {
             throw ValidationException::withMessages($paramErrors);
         }
@@ -165,90 +187,46 @@ class RegisterStudent extends Page implements HasSchemas
         $registrationDate = Carbon::parse($studentData['registration_date'] ?? now());
 
         // 3. Transacción atómica
-        [$user, $student, $payment, $wasNewUser] = DB::transaction(function () use (
+        [$student, $payment, $portalAccounts] = DB::transaction(function () use (
             $studentData,
-            $representantiveData,
+            $repItems,
             $paymentData,
             $isAdult,
-            $repId,
+            $isStudying,
             $dueDay,
             $monthly,
-            $dueDayInput,
-            $monthlyInput,
             $registrationDate
         ): array {
+            $portalAccounts = []; // lista de ['user' => User, 'was_new_user' => bool, 'is_adult' => bool]
+            $adultUserId = null;
 
-            // Gestión de Usuario y Representante
-            $user = null;
-            $responsable = null;
+            if ($isAdult) {
+                $name = trim("{$studentData['first_name']} {$studentData['last_name']}");
+                $rawEmail = $studentData['email'] ?? null;
+                $email = filled($rawEmail) ? trim((string) $rawEmail) : 'temp_'.time().'_'.Str::random(5).'@danzastricolor.com';
 
-            if (! $isAdult && $repId) {
-                // Representante ya registrado: se reutiliza.
-                $responsable = Representative::findOrFail($repId);
-                $user = $responsable->user;
-
-                // Si el representante aún no tiene cuenta de acceso, el sistema
-                // se la crea y la vincula (avisaremos por correo al final).
-                if (! $user) {
-                    $repEmail = $responsable->email
-                        ?: 'temp_'.time().'_'.Str::random(5).'@danzastricolor.com';
-
-                    $user = User::create([
-                        'name' => trim("{$responsable->first_name} {$responsable->last_name}"),
-                        'email' => trim($repEmail),
-                        'password' => Hash::make(Str::password(16)),
-                        'role' => 'representative',
-                        'is_active' => true,
-                    ]);
-
-                    $responsable->user_id = $user->id;
-                    $responsable->save();
-                }
-            } else {
-                // Nombre y correo de la cuenta (estudiante adulto o representante nuevo)
-                $name = $isAdult
-                    ? "{$studentData['first_name']} {$studentData['last_name']}"
-                    : "{$representantiveData['first_name']} {$representantiveData['last_name']}";
-
-                $rawEmail = $isAdult
-                    ? ($studentData['email'] ?? null)
-                    : ($representantiveData['email'] ?? null);
-
-                $email = $rawEmail ?: 'temp_'.time().'_'.Str::random(5).'@danzastricolor.com';
-
-                $user = User::firstOrCreate(
+                $adultUser = User::firstOrCreate(
                     ['email' => $email],
                     [
-                        'name' => trim($name),
-                        'email' => trim($email),
+                        'name' => $name,
                         'password' => Hash::make(Str::password(16)),
-                        'role' => $isAdult ? 'student' : 'representative',
+                        'role' => 'student',
                         'is_active' => true,
-                    ]
+                    ],
                 );
 
-                if (! $isAdult) {
-                    $responsable = Representative::firstOrCreate(
-                        ['user_id' => $user->id],
-                        [
-                            'first_name' => $representantiveData['first_name'],
-                            'last_name' => $representantiveData['last_name'],
-                            'email' => $email,
-                            'id_document' => $representantiveData['id_document'],
-                            'phone' => $representantiveData['phone'] ?? null,
-                            'address' => $representantiveData['address'] ?? null,
-                            'docs_submitted' => $representantiveData['docs'] ?? [],
-                        ]
-                    );
-                }
+                $adultUserId = $adultUser->id;
+                $portalAccounts[] = [
+                    'user' => $adultUser,
+                    'was_new_user' => (bool) $adultUser->wasRecentlyCreated,
+                    'is_adult' => true,
+                ];
             }
 
-            $wasNewUser = (bool) $user->wasRecentlyCreated;
-
-            // Registrar el Estudiante
+            // Registrar el Estudiante con perfil escolar (menores) o laboral/carrera (adultos)
             $student = Student::create([
-                'user_id' => $isAdult ? $user->id : null,
-                'representative_id' => $isAdult ? null : ($responsable?->id ?? ($repId ?: null)),
+                'user_id' => $adultUserId,
+                'representative_id' => null,
                 'first_name' => $studentData['first_name'],
                 'last_name' => $studentData['last_name'],
                 'birth_date' => $studentData['birth_date'],
@@ -257,8 +235,13 @@ class RegisterStudent extends Page implements HasSchemas
                 'email' => $studentData['email'] ?? null,
                 'phone' => $studentData['phone'] ?? null,
                 'is_adult' => $isAdult,
-                // Valores RESUELTOS: lo que el usuario ingresó, o el parámetro
-                // de Configuración si dejó el campo vacío (columna NOT NULL).
+                'is_studying' => $isStudying,
+                'school_level' => (! $isAdult && $isStudying) ? ($studentData['school_level'] ?? null) : null,
+                'institution_name' => $isStudying ? ($studentData['institution_name'] ?? null) : null,
+                'institution_address' => $isStudying ? ($studentData['institution_address'] ?? null) : null,
+                'occupation' => $isAdult ? ($studentData['occupation'] ?? null) : null,
+                'work_address' => $isAdult ? ($studentData['work_address'] ?? null) : null,
+                'career' => ($isAdult && $isStudying) ? ($studentData['career'] ?? null) : null,
                 'payment_due_day' => $dueDay,
                 'monthly_amount' => $monthly,
                 'registration_date' => $registrationDate,
@@ -266,14 +249,48 @@ class RegisterStudent extends Page implements HasSchemas
                 'status' => 'active',
             ]);
 
-            // Asignación académica inicial opcional (nivel + clases) dentro de la transacción.
+            // Vincular 1..N representantes con autorización individual de portal (menores)
+            if (! $isAdult && $repItems !== []) {
+                // Determinar cuál será el principal (el primero marcado como is_primary, o índice 0)
+                $primaryIndex = 0;
+                foreach ($repItems as $idx => $item) {
+                    if ((bool) ($item['is_primary'] ?? false)) {
+                        $primaryIndex = $idx;
+                        break;
+                    }
+                }
+
+                foreach ($repItems as $idx => $item) {
+                    $isPrimary = $idx === $primaryIndex;
+                    $portalAuthorized = (bool) ($item['portal_authorized'] ?? ($idx === 0));
+
+                    $linked = StudentRepresentativeService::resolveAndLink(
+                        student: $student,
+                        data: $item,
+                        isPrimary: $isPrimary,
+                        portalAuthorized: $portalAuthorized,
+                    );
+
+                    if ($linked['portal_authorized'] && $linked['user']) {
+                        $portalAccounts[] = [
+                            'user' => $linked['user'],
+                            'was_new_user' => $linked['was_new_user'],
+                            'is_adult' => false,
+                        ];
+                    }
+                }
+            }
+
+            // Asignación académica inicial opcional (nivel + clases)
             $initialLevelId = ! empty($studentData['academic_level_id'])
                 ? (int) $studentData['academic_level_id']
                 : null;
 
+            $actorId = auth()->id() ?? ($portalAccounts[0]['user']->id ?? User::query()->value('id'));
+
             if ($initialLevelId && AcademicLevel::whereKey($initialLevelId)->exists()) {
                 $student->academicLevels()->attach($initialLevelId, [
-                    'user_id' => auth()->id() ?? $user->id,
+                    'user_id' => $actorId,
                     'status' => 'active',
                     'started_at' => $registrationDate->toDateString(),
                     'finished_at' => null,
@@ -282,11 +299,8 @@ class RegisterStudent extends Page implements HasSchemas
                 $initialLevelId = null;
             }
 
-            // Generar el Calendario de Cuotas de Colegiatura (12 meses).
-            // Monto: acuerdo del estudiante (monthly_amount) > mensualidad por
-            // defecto de Configuración.
+            // Generar Calendario de Cuotas (12 meses)
             $monthlyAmount = StudentFeesService::monthlyAmount($student);
-
             $fees = collect();
             $calendarStart = $registrationDate->copy()->firstOfMonth();
             $graceDays = StudentFeesService::graceDays();
@@ -309,7 +323,7 @@ class RegisterStudent extends Page implements HasSchemas
                 ]));
             }
 
-            // Inscripción opcional a clase(s) inicial(es) respetando cupos.
+            // Inscripción opcional a clase(s) inicial(es)
             $initialClassIds = array_values(array_filter((array) ($studentData['initial_class_ids'] ?? [])));
             foreach ($initialClassIds as $classId) {
                 $courseClass = CourseClass::find((int) $classId);
@@ -335,10 +349,7 @@ class RegisterStudent extends Page implements HasSchemas
                 }
             }
 
-            // Registrar Pago Inicial.
-            // Cuota inicial = primer mes de inscripción: si el monto quedó en
-            // blanco (o aún muestra el prefill de Configuración sin editar) se
-            // toma la mensualidad resuelta del estudiante.
+            // Registrar Pago Inicial
             $defaultMonthly = (float) Settings::instance()->default_monthly_fee;
             $inscriptionAmount = (float) ($paymentData['amount'] ?? 0);
 
@@ -369,44 +380,27 @@ class RegisterStudent extends Page implements HasSchemas
                 'status' => 'approved',
             ]);
 
-            return [$user, $student, $payment, $wasNewUser];
+            return [$student->fresh(), $payment, $portalAccounts];
         });
 
-        // 4. Notificaciones (síncronas; si SMTP falla NO debe abortar la inscripción)
-        $targetUser = $student->notificationUser();
+        // 4. Notificaciones a TODAS las cuentas autorizadas (con try/catch por destinatario)
         $mailFailed = false;
 
-        try {
-            if ($targetUser && $wasNewUser) {
-                // Cuenta recién creada: bienvenida + establecer contraseña + PDFs.
-                $targetUser->notify(new StudentRegisteredNotification($student, $payment));
-            } elseif ($targetUser && ! $isAdult) {
-                // Representante con cuenta previa: se le asigna un nuevo estudiante
-                // y puede ver sus cuotas/mensualidades/clases desde el portal.
-                $targetUser->notify(new StudentAssignedNotification($student));
+        foreach ($portalAccounts as $account) {
+            /** @var User $targetUser */
+            $targetUser = $account['user'];
+
+            try {
+                if ($account['was_new_user']) {
+                    $targetUser->notify(new StudentRegisteredNotification($student, $payment));
+                } elseif (! $account['is_adult']) {
+                    $targetUser->notify(new StudentAssignedNotification($student));
+                }
+            } catch (\Throwable $e) {
+                $mailFailed = true;
+                report($e);
             }
-        } catch (\Throwable $e) {
-            $mailFailed = true;
-            report($e);
-        }
 
-        Notification::make()
-            ->title('Inscripción Exitosa')
-            ->body($mailFailed
-                ? "{$student->first_name} {$student->last_name} fue registrado correctamente, pero el correo de bienvenida no pudo enviarse (revisa credenciales SMTP; luego puedes usar Reenviar Bienvenida)."
-                : "{$student->first_name} {$student->last_name} fue registrado correctamente.")
-            ->icon($mailFailed ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle')
-            ->color($mailFailed ? 'warning' : 'success')
-            ->actions([
-                Action::make('ver')
-                    ->label('Ver Estudiante')
-                    ->button()
-                    ->url(StudentResource::getUrl('index')),
-            ])
-            ->sendToDatabase(auth()->user())
-            ->send();
-
-        if ($targetUser) {
             Notification::make()
                 ->title('¡Bienvenido a Danzas Tricolor!')
                 ->body('Recuerda completar la firma del Manifiesto de Normativa Interna.')
@@ -414,6 +408,22 @@ class RegisterStudent extends Page implements HasSchemas
                 ->icon('heroicon-o-document-text')
                 ->sendToDatabase($targetUser);
         }
+
+        Notification::make()
+            ->title('Inscripción Exitosa')
+            ->body($mailFailed
+                ? "{$student->full_name} fue registrado correctamente, pero uno o más correos de bienvenida no pudieron enviarse (revisa credenciales SMTP; luego puedes usar Reenviar Bienvenida)."
+                : "{$student->full_name} fue registrado correctamente.")
+            ->icon($mailFailed ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle')
+            ->color($mailFailed ? 'warning' : 'success')
+            ->actions([
+                Action::make('ver')
+                    ->label('Ver Estudiante')
+                    ->button()
+                    ->url(StudentResource::getUrl('view', ['record' => $student])),
+            ])
+            ->sendToDatabase(auth()->user())
+            ->send();
 
         $this->redirect(StudentResource::getUrl('index'));
     }

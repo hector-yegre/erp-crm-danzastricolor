@@ -67,16 +67,46 @@
             <td>{{ match ($student->status) { 'active' => 'Activo', 'inactive' => 'Inactivo', 'suspended' => 'Suspendido', default => $student->status } }}</td>
         </tr>
         <tr>
-            <td class="info-label">Representante</td>
+            <td class="info-label">Representante(s)</td>
             <td colspan="3">
-                @if ($student->representative)
-                    {{ $student->representative->first_name }} {{ $student->representative->last_name }}
+                @if ($student->representatives->isNotEmpty())
+                    @foreach ($student->representatives as $rep)
+                        <div>
+                            <strong>{{ $rep->full_name }}</strong>
+                            @if ($rep->pivot->relationship) ({{ $rep->pivot->relationship }}) @endif
+                            @if ($rep->pivot->is_primary) · Principal @endif
+                            — C.I: {{ $rep->id_document }} · Tel: {{ $rep->phone }}@if ($rep->secondary_phone) / {{ $rep->secondary_phone }}@endif
+                        </div>
+                    @endforeach
+                @elseif ($student->representative)
+                    {{ $student->representative->full_name }}
                     (C.I: {{ $student->representative->id_document }}) · Tel: {{ $student->representative->phone ?: '—' }}
                 @else
                     Mayor de edad / Autogestionado ({{ $student->email ?: 'Sin correo' }})
                 @endif
             </td>
         </tr>
+        @if ($student->is_adult && ($student->occupation || $student->is_studying))
+            <tr>
+                <td class="info-label">Ocupación</td>
+                <td>{{ $student->occupation ?: '—' }}@if ($student->work_address) · {{ $student->work_address }}@endif</td>
+                <td class="info-label">Estudios</td>
+                <td>
+                    @if ($student->is_studying)
+                        {{ $student->career ?: 'Estudia' }}@if ($student->institution_name) · {{ $student->institution_name }}@endif
+                    @else
+                        No estudia actualmente
+                    @endif
+                </td>
+            </tr>
+        @elseif (! $student->is_adult && $student->is_studying)
+            <tr>
+                <td class="info-label">Escolaridad</td>
+                <td>{{ $student->school_level ?: '—' }} · {{ $student->institution_name ?: '—' }}</td>
+                <td class="info-label">Dir. Institución</td>
+                <td>{{ $student->institution_address ?: '—' }}</td>
+            </tr>
+        @endif
     </table>
 
     <table class="stats-table">

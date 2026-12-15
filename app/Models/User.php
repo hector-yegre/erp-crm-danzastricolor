@@ -175,9 +175,19 @@ class User extends Authenticatable implements FilamentUser
             return [];
         }
 
-        // Si el usuario es un representante, obtiene los IDs de sus alumnos
+        // Si el usuario es un representante, obtiene SOLO los estudiantes donde
+        // tiene autorizado el acceso al portal (representative_student.portal_authorized = true).
+        // Si aún no tiene filas en el pivote (compatibilidad legada), revisa primaryStudents.
         if ($this->representative) {
-            return $this->representative->students()->pluck('students.id')->toArray();
+            $hasPivotRows = \Illuminate\Support\Facades\DB::table('representative_student')
+                ->where('representative_id', $this->representative->id)
+                ->exists();
+
+            if ($hasPivotRows) {
+                return $this->representative->authorizedStudents()->pluck('students.id')->toArray();
+            }
+
+            return $this->representative->primaryStudents()->pluck('students.id')->toArray();
         }
 
         // Si el usuario es el propio estudiante
