@@ -313,3 +313,49 @@ test('PaymentReminderService envia recordatorio de costo adicional de clase even
 
     Notification::assertSentTo($studentUser, \App\Notifications\StudentClassNotification::class);
 });
+
+test('un fallo SMTP al crear o aprobar un pago no revierte la transacción y conserva la campana en portal', function () {
+    // Simula fallo instantáneo del canal de correo (ej. 535 BadCredentials de Gmail)
+    app()->bind(\Illuminate\Notifications\Channels\MailChannel::class, fn () => new class
+    {
+        public function send(object $notifiable, \Illuminate\Notifications\Notification $notification): void
+        {
+            throw new \Symfony\Component\Mailer\Exception\TransportException('535 5.7.8 Username and Password not accepted', 535);
+        }
+    });
+
+    $studentUser = User::create([
+        'name' => 'Adulto SMTP',
+        'email' => 'adulto_smtp@test.com',
+        'password' => 'secret123',
+        'role' => 'student',
+        'is_active' => true,
+    ]);
+
+    $student = Student::create([
+        'user_id' => $studentUser->id,
+        'first_name' => 'Jorge',
+        'last_name' => 'Prueba',
+        'email' => $studentUser->email,
+        'birth_date' => '1998-01-01',
+        'payment_due_day' => 10,
+        'monthly_amount' => 50,
+        'status' => 'active',
+        'is_adult' => true,
+    ]);
+
+    $payment = \Illuminate\Support\Facades\DB::transaction(fn () => Payment::create([
+        'student_id' => $student->id,
+        'payment_method' => 'efectivo_usd',
+        'amount' => 50,
+        'currency' => 'USD',
+        'exchange_rate' => 1,
+        'amount_in_usd' => 50,
+        'reference_number' => 'REF-SMTP-01',
+        'status' => PaymentStatus::Approved->value,
+    ]));
+
+    // La transacción se confirmó sin lanzar excepción y la notificación database se guardó
+    expect(Payment::whereKey($payment->id)->exists())->toBeTrue()
+        ->and($studentUser->notifications()->count())->toBe(1);
+});

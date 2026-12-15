@@ -27,7 +27,8 @@ class PaymentStatusNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        // 'database' primero para asegurar la campana aunque falle el envío SMTP.
+        return ['database', 'mail'];
     }
 
     public function toMail(object $notifiable): MailMessage

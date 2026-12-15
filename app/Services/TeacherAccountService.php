@@ -50,7 +50,11 @@ class TeacherAccountService
             'teacher_id' => $teacher->id,
         ]);
 
-        $user->notify(new TeacherNotification('account', $teacher));
+        try {
+            $user->notify(new TeacherNotification('account', $teacher));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return $user;
     }

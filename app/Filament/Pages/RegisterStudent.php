@@ -374,6 +374,7 @@ class RegisterStudent extends Page implements HasSchemas
 
         // 4. Notificaciones (síncronas; si SMTP falla NO debe abortar la inscripción)
         $targetUser = $student->notificationUser();
+        $mailFailed = false;
 
         try {
             if ($targetUser && $wasNewUser) {
@@ -385,14 +386,17 @@ class RegisterStudent extends Page implements HasSchemas
                 $targetUser->notify(new StudentAssignedNotification($student));
             }
         } catch (\Throwable $e) {
+            $mailFailed = true;
             report($e);
         }
 
         Notification::make()
             ->title('Inscripción Exitosa')
-            ->body("{$student->first_name} {$student->last_name} fue registrado correctamente.")
-            ->icon('heroicon-o-check-circle')
-            ->color('success')
+            ->body($mailFailed
+                ? "{$student->first_name} {$student->last_name} fue registrado correctamente, pero el correo de bienvenida no pudo enviarse (revisa credenciales SMTP; luego puedes usar Reenviar Bienvenida)."
+                : "{$student->first_name} {$student->last_name} fue registrado correctamente.")
+            ->icon($mailFailed ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle')
+            ->color($mailFailed ? 'warning' : 'success')
             ->actions([
                 Action::make('ver')
                     ->label('Ver Estudiante')
@@ -402,12 +406,14 @@ class RegisterStudent extends Page implements HasSchemas
             ->sendToDatabase(auth()->user())
             ->send();
 
-        Notification::make()
-            ->title('¡Bienvenido a Danzas Tricolor!')
-            ->body('Recuerda completar la firma del Manifiesto de Normativa Interna.')
-            ->warning()
-            ->icon('heroicon-o-document-text')
-            ->sendToDatabase($targetUser);
+        if ($targetUser) {
+            Notification::make()
+                ->title('¡Bienvenido a Danzas Tricolor!')
+                ->body('Recuerda completar la firma del Manifiesto de Normativa Interna.')
+                ->warning()
+                ->icon('heroicon-o-document-text')
+                ->sendToDatabase($targetUser);
+        }
 
         $this->redirect(StudentResource::getUrl('index'));
     }

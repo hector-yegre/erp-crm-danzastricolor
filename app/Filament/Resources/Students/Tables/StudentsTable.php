@@ -167,13 +167,23 @@ class StudentsTable
                             return;
                         }
 
-                        $user->notify(new StudentRegisteredNotification($record, $payment));
+                        try {
+                            $user->notify(new StudentRegisteredNotification($record, $payment));
 
-                        FilamentNotification::make()
-                            ->title('Correo de bienvenida reenviado')
-                            ->body("Se envió a {$user->email} un nuevo enlace válido por 7 días.")
-                            ->success()
-                            ->send();
+                            FilamentNotification::make()
+                                ->title('Correo de bienvenida reenviado')
+                                ->body("Se envió a {$user->email} un nuevo enlace válido por 7 días.")
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $e) {
+                            report($e);
+
+                            FilamentNotification::make()
+                                ->title('Error al enviar correo')
+                                ->body('No se pudo conectar con el servidor SMTP. Revisa las credenciales de correo en .env.')
+                                ->danger()
+                                ->send();
+                        }
                     }),
             ])
             ->toolbarActions([

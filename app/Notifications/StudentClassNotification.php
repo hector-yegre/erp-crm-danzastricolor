@@ -26,7 +26,7 @@ class StudentClassNotification extends BaseNotification
     /** @return array<int, string> */
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return ['database', 'mail'];
     }
 
     /** @return array<string, mixed> */
